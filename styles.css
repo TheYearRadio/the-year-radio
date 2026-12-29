@@ -1,84 +1,163 @@
+
+:root {
+  --background: #f1eee5;
+  --surface: #e7e2d6;
+  --wood: #b4a58b;
+  --olive: #777b61;
+  --text: #34352d;
+  --muted: #898778;
+  --line: #d2ccbd;
+}
+
 * {
   box-sizing: border-box;
 }
 
 body {
   margin: 0;
-  background: #eee9dc;
-  color: #29291f;
-  font-family: Georgia, serif;
+  background: var(--background);
+  color: var(--text);
+  font-family: "Helvetica Neue", Arial, sans-serif;
+  font-weight: 400;
 }
 
 header {
   text-align: center;
-  padding: 45px 20px 20px;
+  padding: 65px 20px 20px;
 }
 
 h1 {
-  font-size: 30px;
-  letter-spacing: 6px;
-  font-weight: normal;
+  margin: 0;
+  font-family: Georgia, serif;
+  font-size: 25px;
+  font-weight: 400;
+  letter-spacing: 7px;
 }
 
 .subtitle {
-  font-family: Arial, sans-serif;
-  font-size: 11px;
+  margin-top: 13px;
+  color: var(--muted);
+  font-size: 9px;
   letter-spacing: 3px;
-  color: #777461;
+  text-transform: uppercase;
 }
 
 main {
-  max-width: 700px;
-  margin: 50px auto;
-  padding: 20px;
+  width: min(100% - 32px, 760px);
+  margin: 55px auto 80px;
   text-align: center;
+}
+
+.year {
+  margin-bottom: 24px;
+  font-family: Georgia, serif;
+  font-size: 38px;
+  font-weight: 400;
+  letter-spacing: 2px;
 }
 
 .player {
-  max-width: 480px;
+  width: min(100%, 490px);
   margin: 0 auto;
-  padding: 22px;
-  background: #d9d1bd;
-  border: 1px solid #b8ae98;
-  border-radius: 4px;
+  padding: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
 }
 
 .screen {
+  width: 100%;
   aspect-ratio: 16 / 9;
-  background: #29291f;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #eee9dc;
-  font-family: Arial, sans-serif;
-  font-size: 12px;
+  background: #34352d;
+  color: #e9e5d9;
+  font-size: 10px;
   letter-spacing: 3px;
 }
 
+.track-info {
+  margin: 24px 0;
+}
+
+.track-title {
+  font-family: Georgia, serif;
+  font-size: 19px;
+  font-weight: 400;
+}
+
+.track-details {
+  margin-top: 9px;
+  color: var(--muted);
+  font-size: 10px;
+  letter-spacing: 1.5px;
+}
+
 .controls {
-  margin-top: 22px;
   display: flex;
+  align-items: center;
   justify-content: center;
-  gap: 20px;
+  gap: 25px;
+  margin: 25px 0;
 }
 
 button {
+  padding: 9px 15px;
+  border: 1px solid var(--line);
   background: transparent;
-  border: 1px solid #777461;
-  padding: 10px 18px;
-  color: #29291f;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 10px;
+  letter-spacing: 1px;
   cursor: pointer;
+  transition: background 0.2s ease;
 }
 
 button:hover {
-  background: #c8bea8;
+  background: var(--wood);
+}
+
+.radio-modes {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 45px 0 25px;
+}
+
+.radio-modes button {
+  border: none;
+  border-bottom: 1px solid transparent;
+}
+
+.radio-modes button:hover {
+  background: transparent;
+  border-bottom-color: var(--olive);
 }
 
 footer {
+  padding: 30px 20px;
   text-align: center;
-  padding: 30px;
-  font-family: Arial, sans-serif;
-  font-size: 10px;
+  color: var(--muted);
+  font-size: 9px;
   letter-spacing: 2px;
-  color: #777461;
+}
+
+@media (max-width: 600px) {
+  header {
+    padding-top: 42px;
+  }
+
+  h1 {
+    font-size: 21px;
+    letter-spacing: 5px;
+  }
+
+  main {
+    margin-top: 38px;
+  }
+
+  .year {
+    font-size: 32px;
+  }
 }
