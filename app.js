@@ -84,7 +84,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const response=await fetch("/api/youtube/session?"+makeParams());const data=await response.json();
       if(!response.ok||data.status!=="success")throw new Error(data.message||"Search failed");
       tracks=data.tracks||[];
-      if(!tracks.length){showMessage("No tracks found","Try another year or radio mode");return;}
+      if(!tracks.length){showMessage("No approved tracks yet","This year and region have no editorially approved tracks in the archive.");return;}
       renderTrack(0);
       if(tracks.length<10)detailsDisplay.textContent+=" · "+tracks.length+" tracks found";
     }catch(error){showMessage("Radio unavailable",error.message);}
@@ -98,7 +98,7 @@ document.addEventListener("DOMContentLoaded", () => {
     try{
       const response=await fetch("/api/youtube/next?"+makeParams(tracks.map(t=>t.videoId)));const data=await response.json();
       if(!response.ok||data.status!=="success")throw new Error(data.message||"Next track failed");
-      const track=data.tracks?.[0];if(!track){showMessage("No new track found","Try another radio mode or year");return;}
+      const track=data.tracks?.[0];if(!track){showMessage("No more approved tracks","There are no other approved tracks for this year and region.");return;}
       tracks.push(track);renderTrack(tracks.length-1,true);
     }catch(error){showMessage("Couldn't find the next track",error.message);}
     finally{loading=false;}
