@@ -10,6 +10,20 @@ function cleanText(value = "") {
   return value.normalize("NFKD").toLowerCase();
 }
 
+function extractReleaseYear(title = "", description = "") {
+  const text = (String(title) + " " + String(description))
+    .normalize("NFKD").toLowerCase()
+    .replace(/[–—]/g, "-");
+  const year = "(19[0-9]{2}|20[0-9]{2})";
+  const cue = "(?:originally\\s+released|original\\s+release|release(?:d)?|issued|uscit[oa]|pubblicat[oa]|edito|anno\\s+(?:di\\s+)?uscita|single\\s+from|album\\s+from|singolo\\s+del|album\\s+del)";
+  const matches = new Set();
+  const forward = new RegExp(cue + "\\s*(?:in|on|during|nel|nell['’]|del|di)?\\s*[:,-]?\\s*" + year, "g");
+  const reverse = new RegExp(year + "\\s*(?:original\\s+)?(?:release|edition|uscita|pubblicazione)", "g");
+  for (const match of text.matchAll(forward)) matches.add(Number(match[1]));
+  for (const match of text.matchAll(reverse)) matches.add(Number(match[1]));
+  return matches.size === 1 ? [...matches][0] : null;
+}
+
 function scoreTrack(item, year, terms) {
   const title = item.snippet?.title || "";
   const description = item.snippet?.description || "";
@@ -157,6 +171,10 @@ async function importPlaylistSearch({queries, year, mode, country, continent}, e
       continue;
     }
     const snippet = video.snippet || {};
+    if (extractReleaseYear(snippet.title || "", snippet.description || "") !== year) {
+      unavailable++;
+      continue;
+    }
     const source = collected.get(id);
     const sourceNote = "Raccolto dalla playlist YouTube: " + source.playlistTitle +
       (source.playlistChannel ? " · Canale playlist: " + source.playlistChannel : "");
@@ -237,12 +255,14 @@ async function enrichCandidates(items, year, terms, env) {
       channel: snippet.channelTitle || "",
       publishedAt: snippet.publishedAt || null,
       description: snippet.description || "",
+      releaseYear: extractReleaseYear(snippet.title || "", snippet.description || ""),
       thumbnail: snippet.thumbnails?.medium?.url || null,
       durationSeconds,
       score,
       url: `https://www.youtube.com/watch?v=${id}`
     };
   }).filter(track =>
+    track.releaseYear === year &&
     track.durationSeconds >= 90 &&
     track.durationSeconds <= 600 &&
     details.get(track.videoId)?.status?.embeddable !== false &&
@@ -413,6 +433,10 @@ export default {
             const seconds = durationToSeconds(video.contentDetails?.duration || "");
             if (seconds < 60 || seconds > 900 || video.status?.embeddable === false) { skipped++; continue; }
             const snippet = video.snippet || {};
+            if (extractReleaseYear(snippet.title || "", snippet.description || "") !== year) {
+              skipped++;
+              continue;
+            }
             statements.push(env.DB.prepare(`
               INSERT INTO review_candidates
                 (video_id,title,channel,year,mode,country,continent,video_url,description,thumbnail,score,duration_seconds,published_at,editorial_status,reviewed_at)
@@ -448,9 +472,12 @@ export default {
           if(!["pending","approved","rejected"].includes(status)) return Response.json({status:"error",message:"Filtro archivio non valido."},{status:400});
           const result=await env.DB.prepare(`
             SELECT id,video_id,title,artist,channel,year,mode,country,continent,video_url,description,thumbnail,score,duration_seconds,published_at,verification_status,editorial_status,created_at,reviewed_at
-            FROM review_candidates WHERE editorial_status=? ORDER BY COALESCE(reviewed_at,created_at) DESC,score DESC,id DESC LIMIT 150
+            FROM review_candidates WHERE editorial_status=? ORDER BY COALESCE(reviewed_at,created_at) DESC,score DESC,id DESC LIMIT 500
           `).bind(status).all();
-          return Response.json({status:"success",filter:status,tracks:result.results||[]});
+          const tracks = (result.results||[]).filter(track =>
+            status !== "pending" || extractReleaseYear(track.title || "", track.description || "") === Number(track.year)
+          ).slice(0,150);
+          return Response.json({status:"success",filter:status,tracks});
         }catch(error){return Response.json({status:"error",message:error.message},{status:500});}
       }
 
