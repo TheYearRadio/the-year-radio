@@ -501,6 +501,43 @@ export default {
       if (url.pathname === "/api/admin/tracks" && request.method === "POST") {
         try {
           const body = await request.json();
+
+          // Gestione privata dell'archivio: spostamento o eliminazione di brani approvati.
+          if (body.action === "move" || body.action === "delete") {
+            const ids = [...new Set((Array.isArray(body.ids) ? body.ids : [body.id])
+              .map(Number).filter(id => Number.isInteger(id) && id > 0))].slice(0,100);
+            if (!ids.length) return Response.json({status:"error",message:"Seleziona almeno un brano valido."},{status:400});
+            const placeholders = ids.map(() => "?").join(",");
+            const existing = await env.DB.prepare(
+              `SELECT id FROM review_candidates WHERE editorial_status='approved' AND id IN (${placeholders})`
+            ).bind(...ids).all();
+            const foundIds = (existing.results || []).map(row => row.id);
+            if (foundIds.length !== ids.length) {
+              return Response.json({status:"error",message:"Uno o più brani non sono presenti nell'archivio approvato. Aggiorna la playlist e riprova."},{status:409});
+            }
+            if (body.action === "delete") {
+              const result = await env.DB.prepare(
+                `DELETE FROM review_candidates WHERE editorial_status='approved' AND id IN (${placeholders})`
+              ).bind(...ids).run();
+              return Response.json({status:"success",action:"delete",changed:result.meta?.changes||0});
+            }
+            const year = Number(body.year);
+            const mode = String(body.mode || "").toLowerCase();
+            const country = String(body.country || "").trim();
+            const continent = String(body.continent || "").trim();
+            if (!Number.isInteger(year) || year < 1970 || year > new Date().getFullYear() ||
+                !["national","continental","world"].includes(mode) ||
+                (mode === "national" && !country) || (mode === "continental" && !continent)) {
+              return Response.json({status:"error",message:"Destinazione non valida: controlla anno, modalità e paese/continente."},{status:400});
+            }
+            const result = await env.DB.prepare(
+              `UPDATE review_candidates
+               SET year=?, mode=?, country=?, continent=?, reviewed_at=CURRENT_TIMESTAMP
+               WHERE editorial_status='approved' AND id IN (${placeholders})`
+            ).bind(year,mode,mode==="national"?country:null,mode==="continental"?continent:null,...ids).run();
+            return Response.json({status:"success",action:"move",changed:result.meta?.changes||0,year,mode,country:mode==="national"?country:null,continent:mode==="continental"?continent:null});
+          }
+
           const id = Number(body.id);
           const decision = body.decision;
           if (!Number.isInteger(id) || id < 1 || !["approve","reject"].includes(decision)) {
