@@ -67,6 +67,38 @@ async function searchCandidates(query, env) {
   return data.items || [];
 }
 
+function extractYouTubeId(value) {
+  const raw = String(value || "").trim();
+  if (/^[a-zA-Z0-9_-]{11}$/.test(raw)) return raw;
+  try {
+    const url = new URL(raw);
+    if (url.hostname === "youtu.be" || url.hostname.endsWith(".youtu.be")) return url.pathname.split("/").filter(Boolean)[0] || null;
+    if (url.hostname.endsWith("youtube.com") || url.hostname === "youtube.com") {
+      if (url.pathname === "/watch") return url.searchParams.get("v");
+      const parts = url.pathname.split("/").filter(Boolean);
+      if (["shorts", "embed", "live"].includes(parts[0])) return parts[1] || null;
+    }
+  } catch (_) {}
+  return null;
+}
+
+async function fetchManualVideos(ids, env) {
+  if (!env.YOUTUBE_API_KEY) throw new Error("Chiave YouTube API non configurata.");
+  const found = [];
+  for (let start = 0; start < ids.length; start += 50) {
+    const batch = ids.slice(start, start + 50);
+    const endpoint = new URL("https://www.googleapis.com/youtube/v3/videos");
+    endpoint.searchParams.set("part", "snippet,contentDetails,status");
+    endpoint.searchParams.set("id", batch.join(","));
+    endpoint.searchParams.set("key", env.YOUTUBE_API_KEY);
+    const response = await fetch(endpoint);
+    if (!response.ok) throw new Error(`YouTube video details error ${response.status}`);
+    const data = await response.json();
+    found.push(...(data.items || []));
+  }
+  return found;
+}
+
 async function enrichCandidates(items, year, terms, env) {
   const unique = [...new Map(items
     .filter(item => item.id?.videoId)
@@ -211,6 +243,55 @@ export default {
           });
         } catch (error) {
           return Response.json({status:"error", message:error.message || "Ricerca non riuscita."}, {status:502});
+        }
+      }
+
+      if (url.pathname === "/api/admin/import" && request.method === "POST") {
+        try {
+          const body = await request.json();
+          const year = Number(body.year);
+          const mode = String(body.mode || "national").toLowerCase();
+          const country = String(body.country || "").trim();
+          const continent = String(body.continent || "").trim();
+          const rawUrls = Array.isArray(body.urls) ? body.urls : [];
+          if (!Number.isInteger(year) || year < 1970 || year > new Date().getFullYear() ||
+              !["national","continental","world"].includes(mode) ||
+              (mode === "national" && !country) || (mode === "continental" && !continent)) {
+            return Response.json({status:"error",message:"Anno o parametri di importazione non validi."},{status:400});
+          }
+          const ids = [...new Set(rawUrls.map(extractYouTubeId).filter(Boolean))];
+          if (!ids.length) return Response.json({status:"error",message:"Non ho trovato URL o ID YouTube validi."},{status:400});
+          if (ids.length > 100) return Response.json({status:"error",message:"Puoi importare al massimo 100 video per volta."},{status:400});
+          const videos = await fetchManualVideos(ids, env);
+          const byId = new Map(videos.map(video => [video.id, video]));
+          const statements = [];
+          let skipped = ids.length - videos.length;
+          for (const id of ids) {
+            const video = byId.get(id);
+            if (!video) { skipped++; continue; }
+            const seconds = durationToSeconds(video.contentDetails?.duration || "");
+            if (seconds < 60 || seconds > 900 || video.status?.embeddable === false) { skipped++; continue; }
+            const snippet = video.snippet || {};
+            statements.push(env.DB.prepare(`
+              INSERT OR IGNORE INTO review_candidates
+                (video_id,title,channel,year,mode,country,continent,video_url,description,thumbnail,score,duration_seconds,published_at)
+              VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
+            `).bind(
+              id, snippet.title || "Titolo non disponibile", snippet.channelTitle || "",
+              year, mode, mode === "national" ? country : null,
+              mode === "continental" ? continent : null,
+              `https://www.youtube.com/watch?v=${id}`, snippet.description || "",
+              snippet.thumbnails?.medium?.url || null, null, seconds, snippet.publishedAt || null
+            ));
+          }
+          if (statements.length) await env.DB.batch(statements);
+          return Response.json({
+            status:"success", received:rawUrls.length, valid:ids.length,
+            imported:statements.length, skipped,
+            message:`${statements.length} video aggiunti alla coda di revisione. I duplicati già presenti non vengono reinseriti.`
+          });
+        } catch (error) {
+          return Response.json({status:"error",message:error.message || "Importazione manuale non riuscita."},{status:502});
         }
       }
 
