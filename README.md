@@ -1,53 +1,61 @@
 # THE YEAR RADIO
 
-A global musical discovery radio across countries and eras.
+A project to explore the recorded musical memory of countries and periods through on-demand, source-based research.
 
-## Radio periods
+## Current research direction
 
-The public radio uses six periods: 1970–1979, 1980–1989, 1990–1999, 2000–2009, 2010–2019 and 2020–2027.
+The research engine is being redesigned around an on-demand workflow:
 
-## Local research engine
+1. Discover catalogues, discographies, archives and local sources for a selected country and period.
+2. Extract candidate recordings and their source evidence.
+3. Resolve the identity of each track, performer and version.
+4. Verify the original release year independently from the album year or video upload date.
+5. Find a legitimate listening destination without downloading or redistributing protected recordings.
+6. Keep source URLs and evidence so results can be checked and reused.
 
-`research_app.py` is a separate local curator. It uses:
-- DuckDuckGo's public HTML search results for broad web research.
-- A local Ollama model (default: `qwen3:8b`) to identify candidate songs from the retrieved evidence.
-- MusicBrainz public recording search to cross-check artist/title and first release year.
-- A final public YouTube search and YouTube oEmbed check to locate/confirm the playback video.
+A local AI model (Ollama / Qwen) may help compare and organize evidence. It is not treated as a source of facts and must never invent missing data.
 
-It does **not** use the YouTube Data API, a paid search API, or a hosted LLM. YouTube is used only at the final playback-link stage. Search engines may throttle automated requests, and MusicBrainz requests are deliberately spaced.
+## First source experiment: Brazil / IMMuB
 
-### Run locally
+`immub_probe.py` is a small, read-only source probe. It searches public, indexed IMMuB album pages for each year from 1980 to 1989, extracts visible album metadata and tracklists, and writes a JSON report.
 
-Install Ollama and pull the model:
+It uses the packages already listed in `requirements-research.txt`.
+
+Run locally:
+
+```bash
+source .venv/bin/activate
+python3 immub_probe.py
+```
+
+The script creates `immub_brazil_1980_1989_probe.json` in the project folder.
+
+Important limits:
+
+- This is a source-access test, not a complete Brazilian discography.
+- The current probe samples up to four indexed album pages per year.
+- An album's release year is not automatically the first release year of every track on it. Track-level years require separate evidence.
+- IMMuB says that some audio can be played on its website for research reference, but it does not provide audio downloads. Its catalogue is not a music-use licence.
+- The probe collects metadata and links only. It does not download or redistribute audio.
+- If a source blocks automated access or requires an account, the engine must respect that limit rather than bypass it.
+
+## Legacy components
+
+`research_app.py` and the existing public radio are earlier prototypes. They have not yet been refactored to use the new multi-source research workflow. Do not treat their current search pipeline as the design for the new engine.
+
+## Local AI
+
+Ollama can be used for local analysis after evidence has been collected:
 
 ```bash
 ollama pull qwen3:8b
 ```
 
-In the repository folder:
+No hosted LLM or paid AI API is required for the initial experiment.
 
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements-research.txt
-python -m streamlit run research_app.py
-```
+## Editorial and rights safeguards
 
-Open the local Streamlit address shown in the terminal (normally `http://localhost:8501`).
-
-### Review and import
-
-The research engine exports JSON for the private admin area. The admin endpoint `/api/admin/import-research` accepts up to 10 tracks per request. Each track must include:
-- title, artist and original release year;
-- an exact YouTube playback URL;
-- at least one independent web source URL and evidence snippet.
-
-The Worker checks the YouTube URL with oEmbed, stores candidates as **pending**, and never auto-approves them. The public radio only plays tracks after editorial approval. Research-imported tracks are temporary and expire from public playback after 30 days; the pre-existing manually curated archive is not affected.
-
-## Important verification limits
-
-No automated system can reliably prove that a recording is not AI-generated from search snippets alone. Keyword exclusions, source checks, MusicBrainz matching and YouTube metadata reduce risk but do not guarantee authenticity. Human review remains mandatory. A missing or ambiguous source should result in rejection, not a guess.
-
-## Deployment
-
-The public site is served by a Cloudflare Worker with static assets and a D1 database. GitHub commits do not by themselves prove that the Cloudflare deployment has completed; check the Cloudflare deployment status separately.
+- Missing or ambiguous evidence means a candidate stays unverified.
+- AI-generated tracks, cloned voices and AI covers must not be accepted as authentic recordings. Automated text checks alone cannot guarantee detection; editorial review remains necessary.
+- Metadata discovery, audio access and permission to publicly play a recording are separate questions.
+- Public playback must use an authorized embed or listening destination and respect the relevant platform and rights-holder terms.
