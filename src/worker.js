@@ -1,13 +1,52 @@
 
+function durationToSeconds(duration) {
+  const match = duration.match(
+    /PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/
+  );
+
+  if (!match) return 0;
+
+  return (
+    Number(match[1] || 0) * 3600 +
+    Number(match[2] || 0) * 60 +
+    Number(match[3] || 0)
+  );
+}
+
+function isLikelySingleTrack(title, description) {
+  const text = `${title} ${description}`.toLowerCase();
+
+  const excluded = [
+    "full album",
+    "full lp",
+    "complete album",
+    "entire album",
+    "full playlist",
+    "greatest hits",
+    "top 10",
+    "top 20",
+    "top 100",
+    "compilation",
+    "best of",
+    "album collection",
+    "discography",
+    "nonstop mix",
+    "continuous mix",
+    "megamix",
+    "karaoke",
+    "reaction",
+    "review",
+    "ranking"
+  ];
+
+  return !excluded.some(word => text.includes(word));
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-if (url.pathname === "/api/check-secret") {
-  return Response.json({
-    secretPresent: Boolean(env.YOUTUBE_API_KEY)
-  });
-}
-    // Verifica collegamento al database
+
+    // Verifica database
     if (url.pathname === "/api/status") {
       try {
         const result = await env.DB.prepare(
@@ -26,7 +65,7 @@ if (url.pathname === "/api/check-secret") {
       }
     }
 
-    // Ricerca musicale su YouTube
+    // Ricerca musicale YouTube
     if (url.pathname === "/api/youtube/search") {
       const year = Number(url.searchParams.get("year"));
       const query = url.searchParams.get("q");
@@ -44,7 +83,7 @@ if (url.pathname === "/api/check-secret") {
           message: "Inserisci una ricerca musicale."
         }, { status: 400 });
       }
-console.log("YouTube secret presente:", Boolean(env.YOUTUBE_API_KEY));
+
       if (!env.YOUTUBE_API_KEY) {
         return Response.json({
           status: "error",
@@ -53,46 +92,100 @@ console.log("YouTube secret presente:", Boolean(env.YOUTUBE_API_KEY));
       }
 
       try {
-        const youtubeUrl = new URL(
+        const searchUrl = new URL(
           "https://www.googleapis.com/youtube/v3/search"
         );
 
-        youtubeUrl.searchParams.set("part", "snippet");
-        youtubeUrl.searchParams.set("type", "video");
-        youtubeUrl.searchParams.set("videoCategoryId", "10");
-        youtubeUrl.searchParams.set("videoEmbeddable", "true");
-        youtubeUrl.searchParams.set("videoSyndicated", "true");
-        youtubeUrl.searchParams.set("maxResults", "10");
-        youtubeUrl.searchParams.set("q", `${query} ${year}`);
-        youtubeUrl.searchParams.set("key", env.YOUTUBE_API_KEY);
+        searchUrl.searchParams.set("part", "snippet");
+        searchUrl.searchParams.set("type", "video");
+        searchUrl.searchParams.set("videoCategoryId", "10");
+        searchUrl.searchParams.set("videoEmbeddable", "true");
+        searchUrl.searchParams.set("maxResults", "25");
+        searchUrl.searchParams.set("q", `${query} ${year}`);
+        searchUrl.searchParams.set("key", env.YOUTUBE_API_KEY);
 
-        const response = await fetch(youtubeUrl.toString());
+        const searchResponse = await fetch(searchUrl);
 
-        if (!response.ok) {
+        if (!searchResponse.ok) {
           return Response.json({
             status: "error",
-            message: `YouTube API ha restituito errore ${response.status}.`
+            message: `YouTube Search error ${searchResponse.status}.`
           }, { status: 502 });
         }
 
-        const data = await response.json();
+        const searchData = await searchResponse.json();
 
-        const tracks = (data.items || [])
-          .filter(item => item.id?.videoId)
-          .map(item => ({
-            videoId: item.id.videoId,
-            title: item.snippet.title,
-            channel: item.snippet.channelTitle,
-            publishedAt: item.snippet.publishedAt,
-            description: item.snippet.description,
-            thumbnail: item.snippet.thumbnails?.medium?.url || null,
-            url: `https://www.youtube.com/watch?v=${item.id.videoId}`
-          }));
+        const items = searchData.items || [];
+
+        if (items.length === 0) {
+          return Response.json({
+            status: "success",
+            year,
+            query,
+            returned: 0,
+            tracks: []
+          });
+        }
+
+        const videoIds = items
+          .map(item => item.id?.videoId)
+          .filter(Boolean);
+
+        const detailsUrl = new URL(
+          "https://www.googleapis.com/youtube/v3/videos"
+        );
+
+        detailsUrl.searchParams.set("part", "contentDetails");
+        detailsUrl.searchParams.set("id", videoIds.join(","));
+        detailsUrl.searchParams.set("key", env.YOUTUBE_API_KEY);
+
+        const detailsResponse = await fetch(detailsUrl);
+
+        if (!detailsResponse.ok) {
+          return Response.json({
+            status: "error",
+            message: `YouTube video details error ${detailsResponse.status}.`
+          }, { status: 502 });
+        }
+
+        const detailsData = await detailsResponse.json();
+
+        const durationMap = new Map(
+          (detailsData.items || []).map(video => [
+            video.id,
+            durationToSeconds(video.contentDetails.duration)
+          ])
+        );
+
+        const tracks = items
+          .map(item => {
+            const videoId = item.id?.videoId;
+            const snippet = item.snippet || {};
+            const duration = durationMap.get(videoId) || 0;
+
+            return {
+              videoId,
+              title: snippet.title,
+              channel: snippet.channelTitle,
+              publishedAt: snippet.publishedAt,
+              description: snippet.description,
+              thumbnail: snippet.thumbnails?.medium?.url || null,
+              durationSeconds: duration,
+              url: `https://www.youtube.com/watch?v=${videoId}`
+            };
+          })
+          .filter(track =>
+            track.videoId &&
+            track.durationSeconds >= 60 &&
+            track.durationSeconds <= 720 &&
+            isLikelySingleTrack(track.title, track.description)
+          );
 
         return Response.json({
           status: "success",
           year,
           query,
+          searched: items.length,
           returned: tracks.length,
           tracks
         });
@@ -105,7 +198,6 @@ console.log("YouTube secret presente:", Boolean(env.YOUTUBE_API_KEY));
       }
     }
 
-    // Tutte le altre richieste servono normalmente il sito
     return env.ASSETS.fetch(request);
   }
 };
