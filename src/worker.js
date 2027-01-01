@@ -40,7 +40,7 @@ export default {
           message: "Inserisci una ricerca musicale."
         }, { status: 400 });
       }
-
+console.log("YouTube secret presente:", Boolean(env.YOUTUBE_API_KEY));
       if (!env.YOUTUBE_API_KEY) {
         return Response.json({
           status: "error",
