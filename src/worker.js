@@ -159,25 +159,57 @@ export default {
       ));
       const [a, b] = await Promise.all([digest(token), digest(expected)]);
       let mismatch = a.length ^ b.length;
-      for (let i = 0; i < Math.max(a.length, b.length); i++) {
-        mismatch |= (a[i] || 0) ^ (b[i] || 0);
-      }
+      for (let i = 0; i < Math.max(a.length, b.length); i++) mismatch |= (a[i] || 0) ^ (b[i] || 0);
       if (!expected || !token || mismatch !== 0) {
         return Response.json({status:"error", message:"Accesso non autorizzato."}, {status:401});
+      }
+
+      if (url.pathname === "/api/admin/discover" && request.method === "POST") {
+        try {
+          const body = await request.json();
+          const year = Number(body.year);
+          const mode = String(body.mode || "national").toLowerCase();
+          const country = String(body.country || "").trim();
+          const continent = String(body.continent || "").trim();
+          if (!Number.isInteger(year) || year < 1970 || year > new Date().getFullYear() ||
+              !["national","continental","world"].includes(mode) ||
+              (mode === "national" && !country) || (mode === "continental" && !continent)) {
+            return Response.json({status:"error", message:"Anno o parametri di ricerca non validi."}, {status:400});
+          }
+          const result = await discover({year, mode, country, continent, count:25}, env);
+          const statements = result.tracks.map(track => env.DB.prepare(`
+            INSERT OR IGNORE INTO review_candidates
+              (video_id, title, channel, year, mode, country, continent, video_url,
+               description, thumbnail, score, duration_seconds, published_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          `).bind(
+            track.videoId, track.title, track.channel, year, mode,
+            mode === "national" ? country : null,
+            mode === "continental" ? continent : null,
+            track.url, track.description, track.thumbnail, track.score,
+            track.durationSeconds, track.publishedAt
+          ));
+          if (statements.length) await env.DB.batch(statements);
+          return Response.json({
+            status:"success", year, mode, searched:result.searched,
+            candidates_found:result.tracks.length,
+            message:"I candidati sono stati aggiunti alla coda di revisione. Nessuno è entrato nell'archivio."
+          });
+        } catch (error) {
+          return Response.json({status:"error", message:error.message || "Ricerca non riuscita."}, {status:502});
+        }
       }
 
       if (url.pathname === "/api/admin/tracks" && request.method === "GET") {
         try {
           const result = await env.DB.prepare(`
-            SELECT t.id, t.title, t.artist, t.year, t.language, t.genre, t.album,
-                   t.video_url, t.video_status, t.verification_status, t.research_status,
-                   t.composition_year, t.recording_year, t.first_release_year,
-                   c.name AS country
-            FROM tracks t
-            LEFT JOIN countries c ON c.id = t.country_id
-            WHERE t.approved = 0
-            ORDER BY t.created_at DESC, t.id DESC
-            LIMIT 100
+            SELECT id, video_id, title, artist, channel, year, mode, country, continent,
+                   video_url, description, thumbnail, score, duration_seconds, published_at,
+                   verification_status, editorial_status, created_at
+            FROM review_candidates
+            WHERE editorial_status = 'pending'
+            ORDER BY created_at DESC, score DESC, id DESC
+            LIMIT 150
           `).all();
           return Response.json({status:"success", tracks:result.results || []});
         } catch (error) {
@@ -193,12 +225,12 @@ export default {
           if (!Number.isInteger(id) || id < 1 || !["approve","reject"].includes(decision)) {
             return Response.json({status:"error", message:"Richiesta non valida."}, {status:400});
           }
-          const approved = decision === "approve" ? 1 : -1;
+          const status = decision === "approve" ? "approved" : "rejected";
           const result = await env.DB.prepare(
-            "UPDATE tracks SET approved = ? WHERE id = ? AND approved = 0"
-          ).bind(approved, id).run();
+            "UPDATE review_candidates SET editorial_status = ?, reviewed_at = CURRENT_TIMESTAMP WHERE id = ? AND editorial_status = 'pending'"
+          ).bind(status, id).run();
           if (!result.meta?.changes) {
-            return Response.json({status:"error", message:"Brano non trovato o già revisionato."}, {status:404});
+            return Response.json({status:"error", message:"Candidato non trovato o già revisionato."}, {status:404});
           }
           return Response.json({status:"success", id, decision});
         } catch (error) {
