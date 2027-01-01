@@ -49,7 +49,8 @@ document.addEventListener("DOMContentLoaded", () => {
     "Yemen",
     "Zambia","Zimbabwe"
   ];
-  let year=1970, mode="national", country="Italy", continent="", tracks=[], currentIndex=0, loading=false;\n  let ytPlayer=null, ytReady=false, pendingVideo=null, autoAdvancePending=false;
+  let year=1970, mode="national", country="Italy", continent="", tracks=[], currentIndex=0, loading=false;
+  let ytPlayer=null, ytReady=false, pendingVideo=null, autoAdvancePending=false;
 
   for(let y=1970;y<=2027;y++){const option=document.createElement("option");option.value=String(y);option.textContent=String(y);yearSelector.appendChild(option);}
   yearSelector.value="1970";
