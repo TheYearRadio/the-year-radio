@@ -152,11 +152,11 @@ async function importPlaylistSearch({query, year, mode, country, continent}, env
     const sourceNote = "Raccolto dalla playlist YouTube: " + source.playlistTitle +
       (source.playlistChannel ? " · Canale playlist: " + source.playlistChannel : "");
     const description = [sourceNote, snippet.description || ""].filter(Boolean).join("\n\n");
-    statements.push(env.DB.prepare(\`
+    statements.push(env.DB.prepare(`
       INSERT OR IGNORE INTO review_candidates
         (video_id,title,channel,year,mode,country,continent,video_url,description,thumbnail,score,duration_seconds,published_at)
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
-    \`).bind(
+    `).bind(
       id, snippet.title || "Titolo non disponibile", snippet.channelTitle || "",
       year, mode, mode === "national" ? country : null,
       mode === "continental" ? continent : null,
