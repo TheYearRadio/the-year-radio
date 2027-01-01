@@ -45,7 +45,11 @@ function isLikelySingleTrack(title, description) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-
+if (url.pathname === "/api/check-secret") {
+  return Response.json({
+    secretPresent: Boolean(env.YOUTUBE_API_KEY)
+  });
+}
     // Verifica database
     if (url.pathname === "/api/status") {
       try {
