@@ -195,24 +195,13 @@ export default {
           }
           const approved = decision === "approve" ? 1 : -1;
           const result = await env.DB.prepare(
-            "UPDATE tracks SET approved = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND approved = 0"
+            "UPDATE tracks SET approved = ? WHERE id = ? AND approved = 0"
           ).bind(approved, id).run();
           if (!result.meta?.changes) {
             return Response.json({status:"error", message:"Brano non trovato o già revisionato."}, {status:404});
           }
           return Response.json({status:"success", id, decision});
         } catch (error) {
-          // Older databases may not have updated_at; retry without that optional timestamp.
-          if (String(error.message).includes("updated_at")) {
-            try {
-              const body = await request.clone().json();
-              const approved = body.decision === "approve" ? 1 : -1;
-              const result = await env.DB.prepare(
-                "UPDATE tracks SET approved = ? WHERE id = ? AND approved = 0"
-              ).bind(approved, Number(body.id)).run();
-              if (result.meta?.changes) return Response.json({status:"success", id:Number(body.id), decision:body.decision});
-            } catch (_) {}
-          }
           return Response.json({status:"error", message:error.message}, {status:500});
         }
       }
