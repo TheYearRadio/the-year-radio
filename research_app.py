@@ -144,6 +144,18 @@ Search results:
     return parsed.get("tracks", [])
 
 
+def unwrap_google_url(url):
+    """Resolve Google's relative and redirect-style result links to the real destination."""
+    absolute = requests.compat.urljoin("https://www.google.com", url or "")
+    parsed = urlparse(absolute)
+    if parsed.netloc.lower().endswith("google.com") and parsed.path == "/url":
+        params = parse_qs(parsed.query)
+        target = (params.get("q") or params.get("url") or [""])[0]
+        if target:
+            return unquote(target)
+    return absolute
+
+
 def google_search(query, limit=8):
     """Public Google Search HTML; no Google API or YouTube Data API."""
     response = requests.get(
@@ -160,14 +172,14 @@ def google_search(query, limit=8):
     results = []
     seen = set()
     for link in soup.select("a"):
-        heading = link.find(["h3"])
+        heading = link.find("h3")
         if not heading:
             continue
-        url = link.get("href", "")
-        if not url.startswith("http"):
+        url = unwrap_google_url(link.get("href", ""))
+        if not url.startswith(("http://", "https://")):
             continue
         host = urlparse(url).netloc.lower()
-        if not host or "google." in host or url in seen:
+        if not host or host == "google.com" or host.endswith(".google.com") or url in seen:
             continue
         parent = link
         for _ in range(4):
@@ -249,7 +261,7 @@ Fonti:
     ids = verdict.get("source_ids", [])
     selected = [
         {"title": x["title"], "url": x["url"], "evidence": x["snippet"]}
-        for i, x in enumerate(evidence[:12], start=1)
+        for i, x in enumerate(evidence[:8], start=1)
         if isinstance(ids, list) and i in ids
     ]
     if valid and len({urlparse(x["url"]).netloc.lower() for x in selected}) < 2:
