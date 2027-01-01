@@ -8,11 +8,49 @@ document.addEventListener("DOMContentLoaded", () => {
   const STORAGE_KEY = "theYearRadioSession";
   const THEME_KEY = "theYearRadioTheme";
   const themeToggle = $("#theme-toggle");
+
+  const translations = {
+    en:{subtitle:"Music beyond borders and time",decade:"CHOOSE A DECADE",radioMode:"RADIO MODE",world:"WORLD RADIO",continental:"CONTINENTAL RADIO",national:"COUNTRY RADIO",continent:"CONTINENT",country:"COUNTRY",chooseContinent:"Choose a continent",chooseCountry:"Choose a country",tuneIn:"TUNE IN",selectionNote:"Choose your decade and radio mode, then press TUNE IN to apply your selection.",previous:"PREVIOUS",play:"PLAY",next:"NEXT",footer:"AN OPEN JOURNEY THROUGH THE MUSIC OF THE WORLD",chooseYearRadio:"Choose your year and radio",waiting:"A WORLD OF MUSIC IS WAITING",darkMode:"DARK MODE",lightMode:"LIGHT MODE",searching:"Searching the world of music…",building:"Building your radio session",noApproved:"No approved tracks yet",noApprovedDetail:"This year and region have no editorially approved tracks in the archive.",radioUnavailable:"Radio unavailable",chooseCountryTitle:"Choose a country",selectCountry:"Select a country before tuning in.",chooseContinentTitle:"Choose a continent",selectContinent:"Select a continent before tuning in.",videoUnavailable:"Video unavailable",playbackError:"YouTube playback error",movingNext:"Moving to the next track…",searchNext:"Searching for the next track…",findingNew:"Finding something new",noMore:"No more approved tracks",noMoreDetail:"There are no other approved tracks for this year and region.",couldNotFind:"Could not find the next track",tracksFound:"tracks found"},
+    it:{subtitle:"Musica oltre i confini e il tempo",decade:"SCEGLI UN DECENNIO",radioMode:"MODALITÀ RADIO",world:"RADIO MONDIALE",continental:"RADIO CONTINENTALE",national:"RADIO NAZIONALE",continent:"CONTINENTE",country:"PAESE",chooseContinent:"Scegli un continente",chooseCountry:"Scegli un Paese",tuneIn:"ASCOLTA",selectionNote:"Scegli decennio e modalità radio, poi premi ASCOLTA per applicare la selezione.",previous:"PRECEDENTE",play:"RIPRODUCI",next:"SUCCESSIVO",footer:"UN VIAGGIO APERTO NELLA MUSICA DEL MONDO",chooseYearRadio:"Scegli il periodo e la radio",waiting:"UN MONDO DI MUSICA TI ASPETTA",darkMode:"MODALITÀ SCURA",lightMode:"MODALITÀ CHIARA",searching:"Ricerca nella musica del mondo…",building:"Preparazione della tua radio",noApproved:"Nessun brano approvato",noApprovedDetail:"Non ci sono brani approvati nell'archivio per questo periodo e questa regione.",radioUnavailable:"Radio non disponibile",chooseCountryTitle:"Scegli un Paese",selectCountry:"Seleziona un Paese prima di avviare la radio.",chooseContinentTitle:"Scegli un continente",selectContinent:"Seleziona un continente prima di avviare la radio.",videoUnavailable:"Video non disponibile",playbackError:"Errore di riproduzione YouTube",movingNext:"Passaggio al brano successivo…",searchNext:"Ricerca del brano successivo…",findingNew:"Cerco nuova musica",noMore:"Nessun altro brano approvato",noMoreDetail:"Non ci sono altri brani approvati per questo periodo e questa regione.",couldNotFind:"Impossibile trovare il brano successivo",tracksFound:"brani trovati"},
+    pt:{subtitle:"Música além das fronteiras e do tempo",decade:"ESCOLHA UMA DÉCADA",radioMode:"MODO DE RÁDIO",world:"RÁDIO MUNDIAL",continental:"RÁDIO CONTINENTAL",national:"RÁDIO NACIONAL",continent:"CONTINENTE",country:"PAÍS",chooseContinent:"Escolha um continente",chooseCountry:"Escolha um país",tuneIn:"SINTONIZAR",selectionNote:"Escolha a década e o modo de rádio e pressione SINTONIZAR para aplicar a seleção.",previous:"ANTERIOR",play:"REPRODUZIR",next:"PRÓXIMA",footer:"UMA VIAGEM ABERTA PELA MÚSICA DO MUNDO",chooseYearRadio:"Escolha o período e a rádio",waiting:"UM MUNDO DE MÚSICA ESPERA POR VOCÊ",darkMode:"MODO ESCURO",lightMode:"MODO CLARO",searching:"Pesquisando a música do mundo…",building:"Preparando sua rádio",noApproved:"Nenhuma faixa aprovada",noApprovedDetail:"Não há faixas aprovadas no arquivo para este período e região.",radioUnavailable:"Rádio indisponível",chooseCountryTitle:"Escolha um país",selectCountry:"Selecione um país antes de sintonizar.",chooseContinentTitle:"Escolha um continente",selectContinent:"Selecione um continente antes de sintonizar.",videoUnavailable:"Vídeo indisponível",playbackError:"Erro de reprodução do YouTube",movingNext:"Passando para a próxima faixa…",searchNext:"Procurando a próxima faixa…",findingNew:"Procurando novas músicas",noMore:"Não há mais faixas aprovadas",noMoreDetail:"Não há outras faixas aprovadas para este período e região.",couldNotFind:"Não foi possível encontrar a próxima faixa",tracksFound:"faixas encontradas"},
+    es:{subtitle:"Música más allá de las fronteras y del tiempo",decade:"ELIGE UNA DÉCADA",radioMode:"MODO DE RADIO",world:"RADIO MUNDIAL",continental:"RADIO CONTINENTAL",national:"RADIO NACIONAL",continent:"CONTINENTE",country:"PAÍS",chooseContinent:"Elige un continente",chooseCountry:"Elige un país",tuneIn:"SINTONIZAR",selectionNote:"Elige la década y el modo de radio; después pulsa SINTONIZAR para aplicar la selección.",previous:"ANTERIOR",play:"REPRODUCIR",next:"SIGUIENTE",footer:"UN VIAJE ABIERTO POR LA MÚSICA DEL MUNDO",chooseYearRadio:"Elige el período y la radio",waiting:"UN MUNDO DE MÚSICA TE ESPERA",darkMode:"MODO OSCURO",lightMode:"MODO CLARO",searching:"Buscando en la música del mundo…",building:"Preparando tu radio",noApproved:"Todavía no hay canciones aprobadas",noApprovedDetail:"No hay canciones aprobadas en el archivo para este período y región.",radioUnavailable:"Radio no disponible",chooseCountryTitle:"Elige un país",selectCountry:"Selecciona un país antes de sintonizar.",chooseContinentTitle:"Elige un continente",selectContinent:"Selecciona un continente antes de sintonizar.",videoUnavailable:"Vídeo no disponible",playbackError:"Error de reproducción de YouTube",movingNext:"Pasando a la siguiente canción…",searchNext:"Buscando la siguiente canción…",findingNew:"Buscando música nueva",noMore:"No hay más canciones aprobadas",noMoreDetail:"No hay otras canciones aprobadas para este período y región.",couldNotFind:"No se pudo encontrar la siguiente canción",tracksFound:"canciones encontradas"},
+    fr:{subtitle:"La musique au-delà des frontières et du temps",decade:"CHOISIR UNE DÉCENNIE",radioMode:"MODE RADIO",world:"RADIO MONDIALE",continental:"RADIO CONTINENTALE",national:"RADIO NATIONALE",continent:"CONTINENT",country:"PAYS",chooseContinent:"Choisir un continent",chooseCountry:"Choisir un pays",tuneIn:"ÉCOUTER",selectionNote:"Choisissez la décennie et le mode radio, puis appuyez sur ÉCOUTER pour appliquer votre sélection.",previous:"PRÉCÉDENT",play:"LECTURE",next:"SUIVANT",footer:"UN VOYAGE OUVERT À TRAVERS LA MUSIQUE DU MONDE",chooseYearRadio:"Choisissez la période et la radio",waiting:"UN MONDE DE MUSIQUE VOUS ATTEND",darkMode:"MODE SOMBRE",lightMode:"MODE CLAIR",searching:"Recherche dans la musique du monde…",building:"Préparation de votre radio",noApproved:"Aucun titre approuvé",noApprovedDetail:"Aucun titre approuvé n'est disponible pour cette période et cette région.",radioUnavailable:"Radio indisponible",chooseCountryTitle:"Choisir un pays",selectCountry:"Sélectionnez un pays avant de lancer la radio.",chooseContinentTitle:"Choisir un continent",selectContinent:"Sélectionnez un continent avant de lancer la radio.",videoUnavailable:"Vidéo indisponible",playbackError:"Erreur de lecture YouTube",movingNext:"Passage au titre suivant…",searchNext:"Recherche du titre suivant…",findingNew:"Recherche de nouveaux titres",noMore:"Aucun autre titre approuvé",noMoreDetail:"Il n'y a pas d'autres titres approuvés pour cette période et cette région.",couldNotFind:"Impossible de trouver le titre suivant",tracksFound:"titres trouvés"},
+    de:{subtitle:"Musik jenseits von Grenzen und Zeit",decade:"JAHRZEHNT WÄHLEN",radioMode:"RADIO-MODUS",world:"WELT-RADIO",continental:"KONTINENTAL-RADIO",national:"LANDES-RADIO",continent:"KONTINENT",country:"LAND",chooseContinent:"Kontinent auswählen",chooseCountry:"Land auswählen",tuneIn:"STARTEN",selectionNote:"Wähle Jahrzehnt und Radiomodus und drücke STARTEN, um die Auswahl zu übernehmen.",previous:"ZURÜCK",play:"ABSPIELEN",next:"WEITER",footer:"EINE OFFENE REISE DURCH DIE MUSIK DER WELT",chooseYearRadio:"Zeitraum und Radio auswählen",waiting:"EINE WELT VOLLER MUSIK ERWARTET DICH",darkMode:"DUNKLER MODUS",lightMode:"HELLER MODUS",searching:"Musik aus aller Welt wird gesucht…",building:"Dein Radio wird vorbereitet",noApproved:"Noch keine Titel freigegeben",noApprovedDetail:"Für diesen Zeitraum und diese Region gibt es keine freigegebenen Titel im Archiv.",radioUnavailable:"Radio nicht verfügbar",chooseCountryTitle:"Land auswählen",selectCountry:"Bitte wähle vor dem Start ein Land aus.",chooseContinentTitle:"Kontinent auswählen",selectContinent:"Bitte wähle vor dem Start einen Kontinent aus.",videoUnavailable:"Video nicht verfügbar",playbackError:"YouTube-Wiedergabefehler",movingNext:"Weiter zum nächsten Titel…",searchNext:"Suche nach dem nächsten Titel…",findingNew:"Suche nach neuer Musik",noMore:"Keine weiteren freigegebenen Titel",noMoreDetail:"Für diesen Zeitraum und diese Region gibt es keine weiteren freigegebenen Titel.",couldNotFind:"Der nächste Titel konnte nicht gefunden werden",tracksFound:"Titel gefunden"}
+  };
+  const countryLanguages = {};
+  const assignCountries = (codes, language) => codes.split(" ").forEach(code => countryLanguages[code] = language);
+  assignCountries("IT SM VA", "it");
+  assignCountries("BR PT AO MZ CV GW ST TL", "pt");
+  assignCountries("ES MX AR BO CL CO CR CU DO EC SV GQ GT HN NI PA PY PE PR UY VE", "es");
+  assignCountries("FR SN CI CM CD CG MG NE BF ML TD GN HT GA TG BJ CF DJ RW", "fr");
+  assignCountries("DE AT LI LU CH", "de");
+  let locale = "en";
+  const t = key => translations[locale]?.[key] || translations.en[key] || key;
+  function applyTranslations() {
+    document.documentElement.lang = locale;
+    document.querySelectorAll("[data-i18n]").forEach(element => {
+      const key = element.dataset.i18n;
+      if (translations[locale]?.[key]) element.textContent = t(key);
+    });
+    themeToggle.textContent = document.documentElement.dataset.theme === "dark" ? t("lightMode") : t("darkMode");
+    themeToggle.setAttribute("aria-label", themeToggle.textContent);
+  }
+  async function detectLocale() {
+    try {
+      const response = await fetch("/api/locale");
+      if (response.ok) {
+        const data = await response.json();
+        locale = countryLanguages[data.countryCode] || "en";
+      }
+    } catch (_) { locale = "en"; }
+    applyTranslations();
+  }
+
   function setTheme(theme) {
     const dark = theme === "dark";
     document.documentElement.dataset.theme = dark ? "dark" : "light";
-    themeToggle.textContent = dark ? "LIGHT MODE" : "DARK MODE";
-    themeToggle.setAttribute("aria-label", dark ? "Activate light mode" : "Activate dark mode");
+    themeToggle.textContent = dark ? t("lightMode") : t("darkMode");
+    themeToggle.setAttribute("aria-label", themeToggle.textContent);
     themeToggle.setAttribute("aria-pressed", String(dark));
   }
   let savedTheme = "light";
@@ -59,9 +97,9 @@ document.addEventListener("DOMContentLoaded", () => {
   countrySelector.value=country;
 
   function updateSelectors(){
-    mode=modeSelector.value;
-    countryGroup.hidden=mode!=="national";
-    continentGroup.hidden=mode!=="continental";
+    const selectedMode=modeSelector.value;
+    countryGroup.hidden=selectedMode!=="national";
+    continentGroup.hidden=selectedMode!=="continental";
   }
   function saveSession(){localStorage.setItem(STORAGE_KEY,JSON.stringify({year,mode,country,continent,tracks,currentIndex}));}
   function showMessage(title,detail){titleDisplay.textContent=title;detailsDisplay.textContent=detail;}
@@ -98,7 +136,7 @@ document.addEventListener("DOMContentLoaded", () => {
   function renderTrack(index,autoplay=false){
     const track=tracks[index];if(!track)return;
     currentIndex=index;yearDisplay.textContent=year+"–"+endYear;titleDisplay.textContent=track.title;
-    detailsDisplay.textContent=[track.channel,country||continent||mode.toUpperCase(),year+"–"+endYear].filter(Boolean).join(" · ");
+    detailsDisplay.textContent=[track.channel,country||continent||t(mode),year+"–"+endYear].filter(Boolean).join(" · ");
     updateMediaSession(track, autoplay ? "playing" : "paused");
     pendingVideo={index,autoplay};
     if(ytReady&&ytPlayer){
@@ -138,7 +176,7 @@ document.addEventListener("DOMContentLoaded", () => {
               currentIndex=playlistIndex;
               const track=tracks[currentIndex];
               titleDisplay.textContent=track.title;
-              detailsDisplay.textContent=[track.channel,country||continent||mode.toUpperCase(),year+"–"+endYear].filter(Boolean).join(" · ");
+              detailsDisplay.textContent=[track.channel,country||continent||t(mode),year+"–"+endYear].filter(Boolean).join(" · ");
               saveSession();
             }
             updateMediaSession(tracks[currentIndex], "playing");
@@ -155,7 +193,7 @@ document.addEventListener("DOMContentLoaded", () => {
           }
         },
         onError:event=>{
-          showMessage("Video unavailable","YouTube playback error ("+event.data+"). Moving to the next track…");
+          showMessage(t("videoUnavailable"),t("playbackError")+" ("+event.data+"). "+t("movingNext"));
           if(!autoAdvancePending){
             autoAdvancePending=true;
             const playlistIndex=ytPlayer.getPlaylistIndex();
@@ -182,31 +220,31 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   async function startSession(){
     if(loading)return;
-    if(mode==="national"&&!country){showMessage("Choose a country","Select a country before tuning in.");return;}
-    if(mode==="continental"&&!continent){showMessage("Choose a continent","Select a continent before tuning in.");return;}
+    if(mode==="national"&&!country){showMessage(t("chooseCountryTitle"),t("selectCountry"));return;}
+    if(mode==="continental"&&!continent){showMessage(t("chooseContinentTitle"),t("selectContinent"));return;}
     loading=true;tracks=[];currentIndex=0;pendingVideo=null;if(ytReady&&ytPlayer)ytPlayer.stopVideo();
-    showMessage("Searching the world of music…","Building your radio session");
+    showMessage(t("searching"),t("building"));
     try{
       const response=await fetch("/api/youtube/session?"+makeParams());const data=await response.json();
       if(!response.ok||data.status!=="success")throw new Error(data.message||"Search failed");
       tracks=data.tracks||[];
-      if(!tracks.length){showMessage("No approved tracks yet","This year and region have no editorially approved tracks in the archive.");return;}
+      if(!tracks.length){showMessage(t("noApproved"),t("noApprovedDetail"));return;}
       renderTrack(0);
-      if(tracks.length<10)detailsDisplay.textContent+=" · "+tracks.length+" tracks found";
-    }catch(error){showMessage("Radio unavailable",error.message);}
+      if(tracks.length<10)detailsDisplay.textContent+=" · "+tracks.length+" "+t("tracksFound");
+    }catch(error){showMessage(t("radioUnavailable"),error.message);}
     finally{loading=false;}
   }
   async function nextTrack(){
     if(loading)return;
     if(currentIndex<tracks.length-1){renderTrack(currentIndex+1,true);return;}
     if(!tracks.length){await startSession();return;}
-    loading=true;showMessage("Searching for the next track…","Finding something new");
+    loading=true;showMessage(t("searchNext"),t("findingNew"));
     try{
       const response=await fetch("/api/youtube/next?"+makeParams(tracks.map(t=>t.videoId)));const data=await response.json();
       if(!response.ok||data.status!=="success")throw new Error(data.message||"Next track failed");
-      const track=data.tracks?.[0];if(!track){showMessage("No more approved tracks","There are no other approved tracks for this year and region.");return;}
+      const track=data.tracks?.[0];if(!track){showMessage(t("noMore"),t("noMoreDetail"));return;}
       tracks.push(track);renderTrack(tracks.length-1,true);
-    }catch(error){showMessage("Couldn't find the next track",error.message);}
+    }catch(error){showMessage(t("couldNotFind"),error.message);}
     finally{loading=false;}
   }
   $("#previous-track").addEventListener("click",()=>{if(currentIndex>0)renderTrack(currentIndex-1);});
@@ -218,13 +256,17 @@ document.addEventListener("DOMContentLoaded", () => {
   $("#next-track").addEventListener("click",nextTrack);
   modeSelector.addEventListener("change",updateSelectors);
   $("#tune-in").addEventListener("click",()=>{
-    const selectedDecade=yearSelector.value.split("-").map(Number);year=selectedDecade[0];endYear=selectedDecade[1];mode=modeSelector.value;
-    country=mode==="national"?countrySelector.value:"";
-    continent=mode==="continental"?continentSelector.value:"";
+    const selectedDecade=yearSelector.value.split("-").map(Number);
+    const selectedMode=modeSelector.value;
+    const selectedCountry=selectedMode==="national"?countrySelector.value:"";
+    const selectedContinent=selectedMode==="continental"?continentSelector.value:"";
+    if(selectedMode==="national"&&!selectedCountry){showMessage(t("chooseCountryTitle"),t("selectCountry"));return;}
+    if(selectedMode==="continental"&&!selectedContinent){showMessage(t("chooseContinentTitle"),t("selectContinent"));return;}
+    year=selectedDecade[0];endYear=selectedDecade[1];mode=selectedMode;
+    country=selectedCountry;continent=selectedContinent;
     startSession();
   });
-  yearSelector.addEventListener("change",()=>{const selectedDecade=yearSelector.value.split("-").map(Number);year=selectedDecade[0];endYear=selectedDecade[1];yearDisplay.textContent=year+"–"+endYear;});
   updateSelectors();
-  // Start with the selected default: 1970–1979, National Radio, Italy.
-  startSession();
+  // Selector changes remain pending until the visitor presses TUNE IN.
+  detectLocale().finally(()=>startSession());
 });
