@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="it">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0">
 <title>THE YEAR RADIO — Admin</title>
 <style>
 :root{color-scheme:dark;--bg:#171914;--panel:#22271f;--line:#414936;--text:#eeeede;--muted:#a9ad9c;--accent:#c5c98a;--danger:#d18d7c}
@@ -27,16 +27,12 @@ button.secondary{background:transparent;color:var(--text)}button.reject{backgrou
 <div id="status" role="status"></div>
 <section id="queue" class="hidden">
 <section class="panel">
-<h2>Trova nuovi candidati</h2>
-<div class="fields">
-<div><label for="year">Anno</label><input id="year" type="number" min="1970" max="2027" value="1970"></div>
-<div><label for="mode">Modalità</label><select id="mode"><option value="national">National</option><option value="continental">Continental</option><option value="world">World</option></select></div>
-<div id="country-wrap"><label for="country">Paese</label><input id="country" value="Italy" placeholder="Es. Italy"></div>
-<div id="continent-wrap" class="hidden"><label for="continent">Continente</label><select id="continent"><option value="Africa">Africa</option><option value="Asia">Asia</option><option value="Europe">Europe</option><option value="North America">North America</option><option value="South America">South America</option><option value="Oceania">Oceania</option></select></div>
-</div>
-<div class="actions"><button id="discover">Cerca candidati YouTube</button></div>
-<p class="meta">La ricerca aggiunge risultati alla coda: non li pubblica nella radio e non li approva automaticamente.</p>
-<p class="meta"><strong>Controllo obbligatorio:</strong> il punteggio e i filtri automatici non riconoscono con certezza la musica generata con AI. Apri il video e verifica che sia una registrazione originale di un artista reale prima di approvarlo. Controlla separatamente anche l'attribuzione dell'anno.</p>
+<h2>Raccogli video dalle playlist YouTube</h2>
+<p class="meta">Cerca playlist con parole chiave, estrai i video contenuti e aggiungili alla revisione. Nessun filtro di pertinenza automatica: sarai tu a valutare i singoli brani.</p>
+<label for="playlist-query">Cosa cercare su YouTube</label>
+<input id="playlist-query" value="playlist canzoni anni 1970 Italia" placeholder="Es. playlist canzoni anni 1970 Italia">
+<div class="actions"><button id="discover-playlists">Cerca playlist e importa i video</button></div>
+<p class="meta">Per ogni ricerca vengono considerate fino a 5 playlist e raccolti fino a 100 video per playlist. I video duplicati già presenti non vengono reinseriti. I video troppo brevi, troppo lunghi o non incorporabili vengono esclusi.</p>
 </section>
 <section class="panel">
 <h2>Importa i tuoi video YouTube</h2>
@@ -61,6 +57,22 @@ function updateMode(){
  const mode=$("mode").value;
  $("country-wrap").classList.toggle("hidden",mode!=="national");
  $("continent-wrap").classList.toggle("hidden",mode!=="continental");
+ updateSuggestedPlaylistQuery();
+}
+function updateSuggestedPlaylistQuery(){
+ const year=$("year").value;
+ const mode=$("mode").value;
+ const country=$("country").value.trim();
+ const continent=$("continent").value;
+ const input=$("playlist-query");
+ if(input.dataset.edited==="true")return;
+ if(mode==="national"){
+  input.value=country.toLowerCase()==="italy"?"playlist canzoni anni "+year+" Italia":"music playlist "+year+" "+country;
+ }else if(mode==="continental"){
+  input.value=continent+" music playlist "+year;
+ }else{
+  input.value="world music playlist "+year;
+ }
 }
 function render(tracks){
  $("tracks").replaceChildren();
@@ -115,17 +127,25 @@ async function importManualUrls(approve){
 }
 $("import-urls").addEventListener("click",()=>importManualUrls(false));
 $("import-approve").addEventListener("click",()=>importManualUrls(true));
+$("playlist-query").addEventListener("input",()=>{$("playlist-query").dataset.edited="true";});
+$("year").addEventListener("input",()=>{if($("playlist-query").dataset.edited!=="true")updateSuggestedPlaylistQuery();});
+$("country").addEventListener("input",()=>{if($("playlist-query").dataset.edited!=="true")updateSuggestedPlaylistQuery();});
+$("discover-playlists").addEventListener("click",async()=>{
+ const mode=$("mode").value,year=Number($("year").value);
+ const query=$("playlist-query").value.trim();
+ const payload={year,mode,country:mode==="national"?$("country").value.trim():"",continent:mode==="continental"?$("continent").value:"",query};
+ if(!query){status("Scrivi cosa cercare su YouTube.");return;}
+ $("discover-playlists").disabled=true;status("Ricerca playlist e raccolta video in corso…");
+ try{
+  const result=await api("/api/admin/import-playlists",{method:"POST",body:JSON.stringify(payload)});
+  status(result.message+" Playlist trovate: "+result.playlists_found+". Video raccolti: "+result.videos_collected+". Non disponibili o esclusi: "+result.unavailable+".");
+  $("queue-filter").value="pending";await load();
+ }catch(error){status(error.message);}
+ finally{$("discover-playlists").disabled=false;}
+});
 $("refresh").addEventListener("click",load);
 $("queue-filter").addEventListener("change",load);
 $("mode").addEventListener("change",updateMode);
-$("discover").addEventListener("click",async()=>{
- const mode=$("mode").value,year=Number($("year").value);
- const payload={year,mode,country:mode==="national"?$("country").value.trim():"",continent:mode==="continental"?$("continent").value:""};
- $("discover").disabled=true;status("Ricerca YouTube in corso…");
- try{const result=await api("/api/admin/discover",{method:"POST",body:JSON.stringify(payload)});status(result.message+" Risultati trovati: "+result.candidates_found+".");await load();}
- catch(error){status(error.message);}
- finally{$("discover").disabled=false;}
-});
 $("logout").addEventListener("click",()=>{adminToken="";$("token").value="";$("queue").classList.add("hidden");$("login").classList.remove("hidden");status("Sessione terminata.");});
 updateMode();
 })();
