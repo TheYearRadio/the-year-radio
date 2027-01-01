@@ -11,35 +11,36 @@
   <header>
     <div class="header-tools"><button id="theme-toggle" class="theme-toggle" type="button" aria-label="Activate dark mode" aria-pressed="false">DARK MODE</button></div>
     <h1>THE YEAR RADIO</h1>
-    <div class="subtitle">Music beyond borders and time</div>
+    <div class="subtitle" data-i18n="subtitle">Music beyond borders and time</div>
   </header>
   <main>
     <section class="selection" aria-label="Radio selection">
       <div class="selector-group">
-        <label for="year-select">CHOOSE A DECADE</label>
+        <label for="year-select" data-i18n="decade">CHOOSE A DECADE</label>
         <select id="year-select" class="year-select"></select>
       </div>
       <div class="selector-group">
-        <label for="radio-mode">RADIO MODE</label>
+        <label for="radio-mode" data-i18n="radioMode">RADIO MODE</label>
         <select id="radio-mode">
-          <option value="world">WORLD RADIO</option>
-          <option value="continental">CONTINENTAL RADIO</option>
-          <option value="national" selected>COUNTRY RADIO</option>
+          <option value="world" data-i18n="world">WORLD RADIO</option>
+          <option value="continental" data-i18n="continental">CONTINENTAL RADIO</option>
+          <option value="national" selected data-i18n="national">COUNTRY RADIO</option>
         </select>
       </div>
       <div class="selector-group" id="continent-group">
-        <label for="continent-select">CONTINENT</label>
+        <label for="continent-select" data-i18n="continent">CONTINENT</label>
         <select id="continent-select">
-          <option value="">Choose a continent</option>
+          <option value="" data-i18n="chooseContinent">Choose a continent</option>
           <option>Africa</option><option>Asia</option><option>Europe</option>
           <option>North America</option><option>South America</option><option>Oceania</option>
         </select>
       </div>
       <div class="selector-group" id="country-group">
-        <label for="country-select">COUNTRY</label>
-        <select id="country-select"><option value="">Choose a country</option></select>
+        <label for="country-select" data-i18n="country">COUNTRY</label>
+        <select id="country-select"><option value="" data-i18n="chooseCountry">Choose a country</option></select>
       </div>
-      <button id="tune-in">TUNE IN</button>
+      <button id="tune-in" data-i18n="tuneIn">TUNE IN</button>
+      <p class="selection-note" data-i18n="selectionNote">Choose your decade and radio mode, then press TUNE IN to apply your selection.</p>
     </section>
 
     <div class="year">1970–1979</div>
@@ -50,17 +51,17 @@
         </div>
       </div>
       <div class="track-info">
-        <div class="track-title">Choose your year and radio</div>
-        <div class="track-details">A WORLD OF MUSIC IS WAITING</div>
+        <div class="track-title" data-i18n="chooseYearRadio">Choose your year and radio</div>
+        <div class="track-details" data-i18n="waiting">A WORLD OF MUSIC IS WAITING</div>
       </div>
       <div class="controls">
-        <button id="previous-track">PREVIOUS</button>
-        <button id="play-track">PLAY</button>
-        <button id="next-track">NEXT</button>
+        <button id="previous-track" data-i18n="previous">PREVIOUS</button>
+        <button id="play-track" data-i18n="play">PLAY</button>
+        <button id="next-track" data-i18n="next">NEXT</button>
       </div>
     </section>
   </main>
-  <footer>AN OPEN JOURNEY THROUGH THE MUSIC OF THE WORLD</footer>
+  <footer data-i18n="footer">AN OPEN JOURNEY THROUGH THE MUSIC OF THE WORLD</footer>
   <script src="app.js"></script>
 </body>
 </html>
