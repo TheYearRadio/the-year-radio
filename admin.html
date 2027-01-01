@@ -38,6 +38,13 @@ button.secondary{background:transparent;color:var(--text)}button.reject{backgrou
 <p class="meta">La ricerca aggiunge risultati alla coda: non li pubblica nella radio e non li approva automaticamente.</p>
 <p class="meta"><strong>Controllo obbligatorio:</strong> il punteggio e i filtri automatici non riconoscono con certezza la musica generata con AI. Apri il video e verifica che sia una registrazione originale di un artista reale prima di approvarlo. Controlla separatamente anche l'attribuzione dell'anno.</p>
 </section>
+<section class="panel">
+<h2>Importa i tuoi video YouTube</h2>
+<p class="meta">Incolla gli URL dei video, uno per riga. Puoi inserirne fino a 100 alla volta. I video vengono recuperati da YouTube e aggiunti alla coda “In attesa”: non entrano direttamente in radio.</p>
+<label for="manual-urls">URL YouTube</label>
+<textarea id="manual-urls" rows="7" placeholder="https://www.youtube.com/watch?v=XXXXXXXXXXX&#10;https://youtu.be/YYYYYYYYYYY" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:8px;background:#11140f;color:var(--text);font:inherit;resize:vertical"></textarea>
+<div class="actions"><button id="import-urls">Importa video nell'archivio</button></div>
+</section>
 <div class="actions"><label for="queue-filter">Visualizza</label><select id="queue-filter"><option value="pending">In attesa</option><option value="approved">Approvati · archivio radio</option><option value="rejected">Rifiutati</option></select><button id="refresh" class="secondary">Aggiorna</button><button id="logout" class="secondary">Esci</button></div>
 <div id="tracks"></div>
 </section></main>
@@ -90,6 +97,19 @@ async function decide(id,decision){
  catch(error){status(error.message);}
 }
 $("connect").addEventListener("click",async()=>{adminToken=$("token").value.trim();if(!adminToken){status("Inserisci la chiave amministratore.");return;}await load();});
+$("import-urls").addEventListener("click",async()=>{
+ const mode=$("mode").value,year=Number($("year").value);
+ const urls=$("manual-urls").value.split(/\\r?\\n/).map(value=>value.trim()).filter(Boolean);
+ if(!urls.length){status("Incolla almeno un URL YouTube.");return;}
+ const payload={year,mode,country:mode==="national"?$("country").value.trim():"",continent:mode==="continental"?$("continent").value:"",urls};
+ $("import-urls").disabled=true;status("Importazione dei video da YouTube…");
+ try{
+  const result=await api("/api/admin/import",{method:"POST",body:JSON.stringify(payload)});
+  status(result.message+" ID validi: "+result.valid+". Saltati o non disponibili: "+result.skipped+".");
+  $("manual-urls").value="";$("queue-filter").value="pending";await load();
+ }catch(error){status(error.message);}
+ finally{$("import-urls").disabled=false;}
+});
 $("refresh").addEventListener("click",load);
 $("queue-filter").addEventListener("change",load);
 $("mode").addEventListener("change",updateMode);
