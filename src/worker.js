@@ -31,20 +31,20 @@ function makeQueries({year, mode, country, continent}) {
   if (mode === "national") {
     if (!country) throw new Error("Per NATIONAL RADIO serve il nome del paese.");
     return [
-      \`\${country} popular music singles \${year} original song\`,
-      \`\${country} \${year} pop rock soul local music single\`
+      `${country} popular music singles ${year} original song`,
+      `${country} ${year} pop rock soul local music single`
     ];
   }
   if (mode === "continental") {
     if (!continent) throw new Error("Per CONTINENTAL RADIO serve il continente.");
     return [
-      \`\${continent} music singles \${year} popular local songs\`,
-      \`\${continent} \${year} pop rock soul folk music original song\`
+      `${continent} music singles ${year} popular local songs`,
+      `${continent} ${year} pop rock soul folk music original song`
     ];
   }
   return [
-    \`world music international hits and local songs \${year} original single\`,
-    \`popular music around the world \${year} regional local songs\`
+    `world music international hits and local songs ${year} original single`,
+    `popular music around the world ${year} regional local songs`
   ];
 }
 
@@ -61,7 +61,7 @@ async function searchCandidates(query, env) {
   })) searchUrl.searchParams.set(key, value);
 
   const response = await fetch(searchUrl);
-  if (!response.ok) throw new Error(\`YouTube Search error \${response.status}\`);
+  if (!response.ok) throw new Error(`YouTube Search error ${response.status}`);
   const data = await response.json();
   return data.items || [];
 }
@@ -79,7 +79,7 @@ async function enrichCandidates(items, year, terms, env) {
   detailsUrl.searchParams.set("key", env.YOUTUBE_API_KEY);
 
   const response = await fetch(detailsUrl);
-  if (!response.ok) throw new Error(\`YouTube video details error \${response.status}\`);
+  if (!response.ok) throw new Error(`YouTube video details error ${response.status}`);
   const data = await response.json();
   const details = new Map((data.items || []).map(video => [video.id, video]));
 
@@ -98,7 +98,7 @@ async function enrichCandidates(items, year, terms, env) {
       thumbnail: snippet.thumbnails?.medium?.url || null,
       durationSeconds,
       score,
-      url: \`https://www.youtube.com/watch?v=\${id}\`
+      url: `https://www.youtube.com/watch?v=${id}`
     };
   }).filter(track =>
     track.durationSeconds >= 90 &&
@@ -202,7 +202,7 @@ export default {
         return Response.json({status: "error", message: "Anno o ricerca non validi."}, {status: 400});
       }
       try {
-        const items = await searchCandidates(\`\${query} \${year}\`, env);
+        const items = await searchCandidates(`${query} ${year}`, env);
         const tracks = await enrichCandidates(items, year, [query], env);
         return Response.json({status: "success", year, query, searched: items.length, returned: tracks.length, tracks});
       } catch (error) {
