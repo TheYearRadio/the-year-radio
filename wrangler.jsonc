@@ -1,0 +1,19 @@
+
+{
+  "$schema": "https://www.schemastore.org/wrangler.json",
+  "name": "the-year-radio",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-31",
+  "assets": {
+    "directory": ".",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "the-year-radio-archive",
+      "database_id": "1a1b1347-24be-4032-9291-b252f3182780"
+    }
+  ]
+}
