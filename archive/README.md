@@ -1,15 +1,33 @@
-# THE YEAR RADIO — Music Archive
+# THE YEAR RADIO — Archive v2
 
-A global musical archive organized year by year.
+THE YEAR RADIO is a random musical time machine. The listener chooses a decade and optionally a continent or country; the radio returns a varied random selection of YouTube videos.
 
-Each year is researched independently, from every country and musical culture.
+## Time model
 
-## Archive principles
+The public selector uses decade starts:
+- 1970 = 1970–1979
+- 1980 = 1980–1989
+- 1990 = 1990–1999
+- 2000 = 2000–2009
+- 2010 = 2010–2019
+- 2020 = 2020–2027 (the current, incomplete decade)
 
-- One year at a time.
-- Global coverage, not only mainstream Western music.
-- Every recording must have documented historical provenance.
-- Composition, recording and first release years must remain separate.
-- First release year determines the radio year.
-- Unverified recordings must remain in review.
-- No invented dates, sources or listening links.
+The actual release year is retained separately whenever it can be established. A decade bucket is not a claim that every video in a playlist was released in its first year.
+
+## Geographic model
+
+A track can have more than one geographic association. Country and continent are separate filters; World Radio ignores geographic filters. Geographic association derived from playlist search context is explicitly stored with a confidence value, not represented as independently verified fact.
+
+## Automated discovery
+
+Discovery jobs search public YouTube playlists in bounded batches. The job queue advances gradually to respect the YouTube Data API search quota. Playlist items and video metadata are retrieved through the official API; the application stores video IDs and metadata, not copies of audiovisual content.
+
+Automated filtering can reject obvious non-music, duplicate, unavailable, short-form, karaoke, cover, and AI-labelled results. Text metadata cannot reliably prove that a recording is authentic or detect every AI-generated track. The archive therefore records automated flags and confidence rather than pretending that automation is infallible.
+
+## Reset and migration safety
+
+Archive v2 uses new tables. The existing `review_candidates` table is intentionally preserved as a legacy backup. The v2 archive becomes active only after its schema migration has been applied and the new discovery and playback endpoints have been tested. Do not drop the legacy table as part of deployment.
+
+## Playback
+
+YouTube remains the playback provider through the official embedded player. The archive stores YouTube video IDs and metadata; it does not extract or re-host audio.
