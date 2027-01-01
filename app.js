@@ -28,6 +28,7 @@ document.addEventListener("DOMContentLoaded", () => {
   assignCountries("ES MX AR BO CL CO CR CU DO EC SV GQ GT HN NI PA PY PE PR UY VE", "es");
   assignCountries("FR SN CI CM CD CG MG NE BF ML TD GN HT GA TG BJ CF DJ RW", "fr");
   assignCountries("DE AT LI LU CH", "de");
+  assignCountries("AU NZ GB US CA IE ZA IN", "en");
   assignCountries("JP", "ja");
   assignCountries("CN TW HK MO SG", "zh");
   assignCountries("SA AE EG MA DZ TN JO LB IQ KW QA BH OM YE SD LY PS SY MR SO KM", "ar");
@@ -36,6 +37,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const t = key => translations[locale]?.[key] || translations.en[key] || key;
   function applyTranslations() {
     document.documentElement.lang = locale;
+    document.documentElement.dir = locale === "ar" ? "rtl" : "ltr";
     document.querySelectorAll("[data-i18n]").forEach(element => {
       const key = element.dataset.i18n;
       if (translations[locale]?.[key]) element.textContent = t(key);
@@ -48,8 +50,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const response = await fetch("/api/locale");
       if (response.ok) {
         const data = await response.json();
-        const browserLocale = (navigator.language || "en").split("-")[0].toLowerCase();
-        locale = countryLanguages[data.countryCode] || (translations[browserLocale] ? browserLocale : "en");
+        locale = countryLanguages[data.countryCode] || "en";
       }
     } catch (_) { locale = "en"; }
     applyTranslations();
