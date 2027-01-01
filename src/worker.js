@@ -109,6 +109,20 @@ async function enrichCandidates(items, year, terms, env) {
   );
 }
 
+async function getApprovedTracks({year,mode,country,continent,exclude=[],count=10},env){
+ const where=["year = ?","editorial_status = 'approved'","mode = ?"], values=[year,mode];
+ if(mode==="national"){where.push("lower(country)=lower(?)");values.push(country);}
+ if(mode==="continental"){where.push("lower(continent)=lower(?)");values.push(continent);}
+ const ids=[...new Set(exclude)].filter(id=>/^[a-zA-Z0-9_-]{6,20}$/.test(id)).slice(0,100);
+ if(ids.length){where.push("video_id NOT IN ("+ids.map(()=>"?").join(",")+")");values.push(...ids);}
+ values.push(Math.max(1,Math.min(10,Number(count)||1)));
+ const result=await env.DB.prepare(`
+ SELECT video_id,title,artist,channel,year,mode,country,continent,video_url,score,duration_seconds,verification_status
+ FROM review_candidates WHERE ${where.join(" AND ")} ORDER BY RANDOM() LIMIT ?
+ `).bind(...values).all();
+ return (result.results||[]).map(t=>({videoId:t.video_id,title:t.title,channel:t.artist||t.channel||"Artista non indicato",year:t.year,mode:t.mode,country:t.country,continent:t.continent,url:t.video_url,score:t.score,durationSeconds:t.duration_seconds,verificationStatus:t.verification_status}));
+}
+
 async function discover({year, mode, country, continent, exclude = [], count = 10}, env) {
   if (!env.YOUTUBE_API_KEY) throw new Error("Chiave YouTube API non configurata.");
   const queries = makeQueries({year, mode, country, continent});
@@ -202,19 +216,14 @@ export default {
 
       if (url.pathname === "/api/admin/tracks" && request.method === "GET") {
         try {
-          const result = await env.DB.prepare(`
-            SELECT id, video_id, title, artist, channel, year, mode, country, continent,
-                   video_url, description, thumbnail, score, duration_seconds, published_at,
-                   verification_status, editorial_status, created_at
-            FROM review_candidates
-            WHERE editorial_status = 'pending'
-            ORDER BY created_at DESC, score DESC, id DESC
-            LIMIT 150
-          `).all();
-          return Response.json({status:"success", tracks:result.results || []});
-        } catch (error) {
-          return Response.json({status:"error", message:error.message}, {status:500});
-        }
+          const status=url.searchParams.get("status")||"pending";
+          if(!["pending","approved","rejected"].includes(status)) return Response.json({status:"error",message:"Filtro archivio non valido."},{status:400});
+          const result=await env.DB.prepare(`
+            SELECT id,video_id,title,artist,channel,year,mode,country,continent,video_url,description,thumbnail,score,duration_seconds,published_at,verification_status,editorial_status,created_at,reviewed_at
+            FROM review_candidates WHERE editorial_status=? ORDER BY COALESCE(reviewed_at,created_at) DESC,score DESC,id DESC LIMIT 150
+          `).bind(status).all();
+          return Response.json({status:"success",filter:status,tracks:result.results||[]});
+        }catch(error){return Response.json({status:"error",message:error.message},{status:500});}
       }
 
       if (url.pathname === "/api/admin/tracks" && request.method === "POST") {
@@ -254,37 +263,22 @@ export default {
     }
 
     if (url.pathname === "/api/youtube/session" || url.pathname === "/api/youtube/next") {
-      const year = Number(url.searchParams.get("year"));
-      const mode = (url.searchParams.get("mode") || "world").toLowerCase();
-      const country = url.searchParams.get("country") || "";
-      const continent = url.searchParams.get("continent") || "";
-      const count = url.pathname.endsWith("/next") ? 1 : 10;
-      let exclude = [];
-
-      try {
-        if (!Number.isInteger(year) || year < 1900 || year > new Date().getFullYear()) {
-          return Response.json({status: "error", message: "Anno non valido."}, {status: 400});
-        }
-        if (!["world", "continental", "national"].includes(mode)) {
-          return Response.json({status: "error", message: "Modalità radio non valida."}, {status: 400});
-        }
-        if (mode === "national" && !country.trim()) {
-          return Response.json({status: "error", message: "Seleziona un paese."}, {status: 400});
-        }
-        if (mode === "continental" && !continent.trim()) {
-          return Response.json({status: "error", message: "Seleziona un continente."}, {status: 400});
-        }
-        if (url.searchParams.has("exclude")) {
-          exclude = url.searchParams.get("exclude").split(",").filter(Boolean).slice(0, 100);
-        }
-
-        const result = await discover({year, mode, country, continent, exclude, count}, env);
-        return Response.json(result);
-      } catch (error) {
-        return Response.json({
-          status: "error",
-          message: error.message || "Impossibile completare la ricerca musicale."
-        }, {status: 502});
+      const year=Number(url.searchParams.get("year"));
+      const mode=(url.searchParams.get("mode")||"world").toLowerCase();
+      const country=(url.searchParams.get("country")||"").trim();
+      const continent=(url.searchParams.get("continent")||"").trim();
+      const count=url.pathname.endsWith("/next")?1:10;
+      let exclude=[];
+      try{
+        if(!Number.isInteger(year)||year<1970||year>new Date().getFullYear()) return Response.json({status:"error",message:"Anno non valido."},{status:400});
+        if(!["world","continental","national"].includes(mode)) return Response.json({status:"error",message:"Modalità radio non valida."},{status:400});
+        if(mode==="national"&&!country) return Response.json({status:"error",message:"Seleziona un paese."},{status:400});
+        if(mode==="continental"&&!continent) return Response.json({status:"error",message:"Seleziona un continente."},{status:400});
+        if(url.searchParams.has("exclude")) exclude=url.searchParams.get("exclude").split(",").filter(Boolean).slice(0,100);
+        const tracks=await getApprovedTracks({year,mode,country,continent,exclude,count},env);
+        return Response.json({status:"success",year,mode,country:country||null,continent:continent||null,source:"approved_archive",returned:tracks.length,tracks});
+      }catch(error){
+        return Response.json({status:"error",message:error.message||"Impossibile caricare i brani approvati dall'archivio."},{status:502});
       }
     }
 
