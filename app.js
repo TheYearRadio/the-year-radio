@@ -49,7 +49,7 @@ document.addEventListener("DOMContentLoaded", () => {
     titleDisplay.textContent = track.title;
     detailsDisplay.textContent = [track.channel, country || continent || mode.toUpperCase(), year]
       .filter(Boolean).join(" · ");
-    player.src = \`https://www.youtube.com/embed/\${track.videoId}?rel=0\${autoplay ? "&autoplay=1" : ""}\`;
+    player.src = `https://www.youtube.com/embed/${track.videoId}?rel=0${autoplay ? "&autoplay=1" : ""}`;
     saveSession();
   }
 
@@ -72,7 +72,7 @@ document.addEventListener("DOMContentLoaded", () => {
     player.src = "";
     showMessage("Searching the world of music…", "Building your radio session");
     try {
-      const response = await fetch(\`/api/youtube/session?\${makeParams()}\`);
+      const response = await fetch(`/api/youtube/session?${makeParams()}`);
       const data = await response.json();
       if (!response.ok || data.status !== "success") throw new Error(data.message || "Search failed");
       tracks = data.tracks || [];
@@ -82,7 +82,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
       renderTrack(0);
       if (tracks.length < 10) {
-        detailsDisplay.textContent += \` · \${tracks.length} tracks found\`;
+        detailsDisplay.textContent += ` · ${tracks.length} tracks found`;
       }
     } catch (error) {
       showMessage("Radio unavailable", error.message);
@@ -102,7 +102,7 @@ document.addEventListener("DOMContentLoaded", () => {
     showMessage("Searching for the next track…", "Finding something you haven't heard in this session");
     try {
       const exclude = tracks.map(track => track.videoId);
-      const response = await fetch(\`/api/youtube/next?\${makeParams(exclude)}\`);
+      const response = await fetch(`/api/youtube/next?${makeParams(exclude)}`);
       const data = await response.json();
       if (!response.ok || data.status !== "success") throw new Error(data.message || "Next track failed");
       const newTrack = data.tracks?.[0];
