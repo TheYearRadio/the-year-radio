@@ -98,7 +98,7 @@ document.addEventListener("DOMContentLoaded", () => {
     "Zambia","Zimbabwe"
   ];
   let year=1970, endYear=1979, mode="national", country="Italy", continent="", tracks=[], currentIndex=0, loading=false;
-  let ytPlayer=null, ytReady=false, pendingVideo=null, autoAdvancePending=false;
+  let ytPlayer=null, ytReady=false, pendingVideo=null, autoAdvancePending=false, sessionRun=0;
 
   const decades=[["1970-1979","1970–1979"],["1980-1989","1980–1989"],["1990-1999","1990–1999"],["2000-2009","2000–2009"],["2010-2019","2010–2019"],["2020-2027","2020–2027"]];
   decades.forEach(([value,label])=>{const option=document.createElement("option");option.value=value;option.textContent=label;yearSelector.appendChild(option);});
@@ -143,8 +143,13 @@ document.addEventListener("DOMContentLoaded", () => {
   setupMediaSession();
 
   function playlistIds(){return tracks.map(track=>track.videoId).filter(Boolean);}
+  function setPlayerVisible(visible){
+    const frame=ytPlayer?.getIframe?.()||playerFrame;
+    if(frame)frame.style.visibility=visible?"visible":"hidden";
+  }
   function renderTrack(index,autoplay=false){
-    const track=tracks[index];if(!track)return;
+    const track=tracks[index];if(!track||!track.videoId){setPlayerVisible(false);return;}
+    setPlayerVisible(true);
     currentIndex=index;yearDisplay.textContent=year+"–"+endYear;titleDisplay.textContent=track.title;
     detailsDisplay.textContent=[track.channel,country||continent||t(mode),year+"–"+endYear].filter(Boolean).join(" · ");
     updateMediaSession(track, autoplay ? "playing" : "paused");
@@ -229,33 +234,39 @@ document.addEventListener("DOMContentLoaded", () => {
     if(exclude.length)params.set("exclude",exclude.join(","));return params;
   }
   async function startSession(){
-    if(loading)return;
+    const run=++sessionRun;
     if(mode==="national"&&!country){showMessage(t("chooseCountryTitle"),t("selectCountry"));return;}
     if(mode==="continental"&&!continent){showMessage(t("chooseContinentTitle"),t("selectContinent"));return;}
-    loading=true;tracks=[];currentIndex=0;pendingVideo=null;if(ytReady&&ytPlayer)ytPlayer.stopVideo();
+    loading=true;tracks=[];currentIndex=0;pendingVideo=null;
+    setPlayerVisible(false);
+    if(ytReady&&ytPlayer)ytPlayer.stopVideo();
     showMessage(t("searching"),t("building"));
     try{
-      const response=await fetch("/api/youtube/session?"+makeParams());const data=await response.json();
+      const response=await fetch("/api/youtube/session?"+makeParams());
+      const data=await response.json();
+      if(run!==sessionRun)return;
       if(!response.ok||data.status!=="success")throw new Error(data.message||"Search failed");
-      tracks=data.tracks||[];
-      if(!tracks.length){showMessage(t("noApproved"),t("noApprovedDetail"));return;}
+      tracks=(data.tracks||[]).filter(track=>track&&track.videoId);
+      if(!tracks.length){setPlayerVisible(false);showMessage(t("noApproved"),t("noApprovedDetail"));return;}
       renderTrack(0);
       if(tracks.length<10)detailsDisplay.textContent+=" · "+tracks.length+" "+t("tracksFound");
-    }catch(error){showMessage(t("radioUnavailable"),error.message);}
-    finally{loading=false;}
+    }catch(error){if(run===sessionRun){setPlayerVisible(false);showMessage(t("radioUnavailable"),error.message);}}
+    finally{if(run===sessionRun)loading=false;}
   }
   async function nextTrack(){
     if(loading)return;
     if(currentIndex<tracks.length-1){renderTrack(currentIndex+1,true);return;}
     if(!tracks.length){await startSession();return;}
-    loading=true;showMessage(t("searchNext"),t("findingNew"));
+    loading=true;const run=sessionRun;showMessage(t("searchNext"),t("findingNew"));
     try{
-      const response=await fetch("/api/youtube/next?"+makeParams(tracks.map(t=>t.videoId)));const data=await response.json();
+      const response=await fetch("/api/youtube/next?"+makeParams(tracks.map(t=>t.videoId)));
+      const data=await response.json();
+      if(run!==sessionRun)return;
       if(!response.ok||data.status!=="success")throw new Error(data.message||"Next track failed");
-      const track=data.tracks?.[0];if(!track){showMessage(t("noMore"),t("noMoreDetail"));return;}
+      const track=data.tracks?.find(item=>item&&item.videoId);if(!track){showMessage(t("noMore"),t("noMoreDetail"));return;}
       tracks.push(track);renderTrack(tracks.length-1,true);
-    }catch(error){showMessage(t("couldNotFind"),error.message);}
-    finally{loading=false;}
+    }catch(error){if(run===sessionRun)showMessage(t("couldNotFind"),error.message);}
+    finally{if(run===sessionRun)loading=false;}
   }
   $("#previous-track").addEventListener("click",()=>{if(currentIndex>0)renderTrack(currentIndex-1);});
   $("#play-track").addEventListener("click",()=>{
