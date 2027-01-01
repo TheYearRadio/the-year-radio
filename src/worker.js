@@ -470,14 +470,31 @@ export default {
         try {
           const status=url.searchParams.get("status")||"pending";
           if(!["pending","approved","rejected"].includes(status)) return Response.json({status:"error",message:"Filtro archivio non valido."},{status:400});
+          const where=["editorial_status=?"], values=[status];
+          const yearParam=url.searchParams.get("year");
+          const modeParam=(url.searchParams.get("mode")||"").toLowerCase();
+          const countryParam=(url.searchParams.get("country")||"").trim();
+          const continentParam=(url.searchParams.get("continent")||"").trim();
+          if(yearParam!==null){
+            const year=Number(yearParam);
+            if(!Number.isInteger(year)||year<1970||year>new Date().getFullYear()) return Response.json({status:"error",message:"Anno non valido."},{status:400});
+            where.push("year=?");values.push(year);
+          }
+          if(modeParam){
+            if(!["national","continental","world"].includes(modeParam)) return Response.json({status:"error",message:"Modalità radio non valida."},{status:400});
+            where.push("mode=?");values.push(modeParam);
+          }
+          if(countryParam){where.push("lower(country)=lower(?)");values.push(countryParam);}
+          if(continentParam){where.push("lower(continent)=lower(?)");values.push(continentParam);}
           const result=await env.DB.prepare(`
             SELECT id,video_id,title,artist,channel,year,mode,country,continent,video_url,description,thumbnail,score,duration_seconds,published_at,verification_status,editorial_status,created_at,reviewed_at
-            FROM review_candidates WHERE editorial_status=? ORDER BY COALESCE(reviewed_at,created_at) DESC,score DESC,id DESC LIMIT 500
-          `).bind(status).all();
+            FROM review_candidates WHERE ${where.join(" AND ")}
+            ORDER BY COALESCE(reviewed_at,created_at) DESC,score DESC,id DESC LIMIT 1000
+          `).bind(...values).all();
           const tracks = (result.results||[]).filter(track =>
             status !== "pending" || extractReleaseYear(track.title || "", track.description || "") === Number(track.year)
           ).slice(0,150);
-          return Response.json({status:"success",filter:status,tracks});
+          return Response.json({status:"success",filter:status,tracks,truncated:(result.results||[]).length===1000});
         }catch(error){return Response.json({status:"error",message:error.message},{status:500});}
       }
 
