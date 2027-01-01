@@ -594,7 +594,7 @@ export default {
       const count=url.pathname.endsWith("/next")?1:10;
       let exclude=[];
       try{
-        if(!Number.isInteger(year)||year<1970||year>new Date().getFullYear()) return Response.json({status:"error",message:"Anno non valido."},{status:400});
+        if(!Number.isInteger(year)||!Number.isInteger(endYear)||year<1970||endYear<year||endYear>2027) return Response.json({status:"error",message:"Decennio non valido."},{status:400});
         if(!["world","continental","national"].includes(mode)) return Response.json({status:"error",message:"Modalità radio non valida."},{status:400});
         if(mode==="national"&&!country) return Response.json({status:"error",message:"Seleziona un paese."},{status:400});
         if(mode==="continental"&&!continent) return Response.json({status:"error",message:"Seleziona un continente."},{status:400});
