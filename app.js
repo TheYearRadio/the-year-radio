@@ -93,15 +93,25 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   setupMediaSession();
 
+  function playlistIds(){return tracks.map(track=>track.videoId).filter(Boolean);}
   function renderTrack(index,autoplay=false){
     const track=tracks[index];if(!track)return;
     currentIndex=index;yearDisplay.textContent=String(year);titleDisplay.textContent=track.title;
     detailsDisplay.textContent=[track.channel,country||continent||mode.toUpperCase(),year].filter(Boolean).join(" · ");
     updateMediaSession(track, autoplay ? "playing" : "paused");
-    pendingVideo={videoId:track.videoId,autoplay};
+    pendingVideo={index,autoplay};
     if(ytReady&&ytPlayer){
-      if(autoplay)ytPlayer.loadVideoById(track.videoId);
-      else ytPlayer.cueVideoById(track.videoId);
+      const ids=playlistIds();
+      const loadedIds=Array.isArray(ytPlayer.getPlaylist?.())?ytPlayer.getPlaylist():[];
+      const samePlaylist=ids.length===loadedIds.length&&ids.every((id,i)=>id===loadedIds[i]);
+      if(samePlaylist){
+        if(autoplay)ytPlayer.playVideoAt(index);
+        else ytPlayer.cuePlaylist(ids,index,0);
+      }else if(autoplay){
+        ytPlayer.loadPlaylist(ids,index,0);
+      }else{
+        ytPlayer.cuePlaylist(ids,index,0);
+      }
       pendingVideo=null;
     }
     saveSession();
@@ -115,24 +125,46 @@ document.addEventListener("DOMContentLoaded", () => {
           ytReady=true;
           if(pendingVideo){
             const next=pendingVideo;pendingVideo=null;
-            if(next.autoplay)ytPlayer.loadVideoById(next.videoId);
-            else ytPlayer.cueVideoById(next.videoId);
+            const ids=playlistIds();
+            if(next.autoplay)ytPlayer.loadPlaylist(ids,next.index,0);
+            else ytPlayer.cuePlaylist(ids,next.index,0);
           }
         },
         onStateChange:event=>{
-          if(event.data===YT.PlayerState.PLAYING) updateMediaSession(tracks[currentIndex], "playing");
-          else if(event.data===YT.PlayerState.PAUSED || event.data===YT.PlayerState.CUED) updateMediaSession(tracks[currentIndex], "paused");
-          else if(event.data===YT.PlayerState.ENDED) updateMediaSession(tracks[currentIndex], "none");
-          if(event.data===YT.PlayerState.ENDED&&!autoAdvancePending){
-            autoAdvancePending=true;
-            nextTrack().finally(()=>{autoAdvancePending=false;});
+          if(event.data===YT.PlayerState.PLAYING){
+            const playlistIndex=ytPlayer.getPlaylistIndex();
+            if(Number.isInteger(playlistIndex)&&playlistIndex>=0&&tracks[playlistIndex]){
+              currentIndex=playlistIndex;
+              const track=tracks[currentIndex];
+              titleDisplay.textContent=track.title;
+              detailsDisplay.textContent=[track.channel,country||continent||mode.toUpperCase(),year].filter(Boolean).join(" · ");
+              saveSession();
+            }
+            updateMediaSession(tracks[currentIndex], "playing");
+          }else if(event.data===YT.PlayerState.PAUSED || event.data===YT.PlayerState.CUED){
+            updateMediaSession(tracks[currentIndex], "paused");
+          }else if(event.data===YT.PlayerState.ENDED){
+            updateMediaSession(tracks[currentIndex], "none");
+            const playlistIndex=ytPlayer.getPlaylistIndex();
+            const playlistLength=ytPlayer.getPlaylist()?.length||0;
+            if(playlistIndex>=playlistLength-1&&!autoAdvancePending){
+              autoAdvancePending=true;
+              nextTrack().finally(()=>{autoAdvancePending=false;});
+            }
           }
         },
         onError:event=>{
           showMessage("Video unavailable","YouTube playback error ("+event.data+"). Moving to the next track…");
           if(!autoAdvancePending){
             autoAdvancePending=true;
-            nextTrack().finally(()=>{autoAdvancePending=false;});
+            const playlistIndex=ytPlayer.getPlaylistIndex();
+            const playlistLength=ytPlayer.getPlaylist()?.length||0;
+            if(playlistIndex>=0&&playlistIndex<playlistLength-1){
+              ytPlayer.nextVideo();
+              autoAdvancePending=false;
+            }else{
+              nextTrack().finally(()=>{autoAdvancePending=false;});
+            }
           }
         }
       }
