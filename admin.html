@@ -115,7 +115,7 @@ async function importManualUrls(approve){
  const mode=$("mode").value,year=Number($("year").value);
  const urls=$("manual-urls").value.split(/\r?\n/).map(value=>value.trim()).filter(Boolean);
  if(!urls.length){status("Incolla almeno un URL YouTube.");return;}
- const payload={year,mode,country:mode==="national"?$("country").value.trim():"",continent:mode==="continental"?$("continent").value:"",urls,approve};
+ const payload={year,mode,country:$("country").value.trim(),continent:"",urls,approve};
  const button=$(approve?"import-approve":"import-urls");
  button.disabled=true;status(approve?"Importazione e approvazione in corso…":"Importazione dei video da YouTube…");
  try{
