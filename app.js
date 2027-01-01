@@ -97,14 +97,15 @@ document.addEventListener("DOMContentLoaded", () => {
     "Yemen",
     "Zambia","Zimbabwe"
   ];
-  let year=1970, endYear=1979, mode="national", country="Italy", continent="", tracks=[], currentIndex=0, loading=false;
+  let year=1980, endYear=1989, mode="world", country="", continent="", tracks=[], currentIndex=0, loading=false;
   let ytPlayer=null, ytReady=false, pendingVideo=null, autoAdvancePending=false, sessionRun=0;
 
   const decades=[["1970-1979","1970–1979"],["1980-1989","1980–1989"],["1990-1999","1990–1999"],["2000-2009","2000–2009"],["2010-2019","2010–2019"],["2020-2027","2020–2027"]];
   decades.forEach(([value,label])=>{const option=document.createElement("option");option.value=value;option.textContent=label;yearSelector.appendChild(option);});
-  yearSelector.value="1970-1979";
+  yearSelector.value="1980-1989";
   countries.forEach(name=>{const option=document.createElement("option");option.value=name;option.textContent=name;countrySelector.appendChild(option);});
   countrySelector.value=country;
+  modeSelector.value=mode;
 
   function updateSelectors(){
     const selectedMode=modeSelector.value;
