@@ -177,6 +177,7 @@ document.addEventListener("DOMContentLoaded", () => {
       events:{
         onReady:()=>{
           ytReady=true;
+          setPlayerVisible(Boolean(pendingVideo));
           if(pendingVideo){
             const next=pendingVideo;pendingVideo=null;
             const ids=playlistIds();
