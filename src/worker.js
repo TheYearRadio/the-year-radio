@@ -179,7 +179,8 @@ async function importPlaylistSearch({queries, year, mode, country, continent}, e
     imported += results.reduce((sum, result) => sum + (result.meta?.changes || 0), 0);
   }
   return {
-    playlists_found: playlists.length,\n    search_queries: queries,
+    playlists_found: playlists.length,
+    search_queries: queries,
     videos_collected: ids.length,
     candidates_checked: videos.length,
     imported,
