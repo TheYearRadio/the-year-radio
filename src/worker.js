@@ -164,14 +164,17 @@ async function importPlaylistSearch({query, year, mode, country, continent}, env
       snippet.thumbnails?.medium?.url || null, null, seconds, snippet.publishedAt || null
     ));
   }
+  let imported = 0;
   for (let start = 0; start < statements.length; start += 100) {
-    await env.DB.batch(statements.slice(start, start + 100));
+    const results = await env.DB.batch(statements.slice(start, start + 100));
+    imported += results.reduce((sum, result) => sum + (result.meta?.changes || 0), 0);
   }
   return {
     playlists_found: playlists.length,
     videos_collected: ids.length,
     candidates_checked: videos.length,
-    imported: statements.length,
+    imported,
+    duplicates: statements.length - imported,
     unavailable,
     playlist_pages: playlistPages,
     playlist_titles: playlists.map(item => item.snippet?.title || "Playlist senza titolo")
@@ -505,6 +508,13 @@ export default {
       }
     }
 
-    return env.ASSETS.fetch(request);
+    const assetResponse = await env.ASSETS.fetch(request);
+    if (url.pathname === "/admin.html") {
+      const headers = new Headers(assetResponse.headers);
+      headers.set("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
+      headers.set("Pragma", "no-cache");
+      return new Response(assetResponse.body, {status:assetResponse.status,statusText:assetResponse.statusText,headers});
+    }
+    return assetResponse;
   }
 };
