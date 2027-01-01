@@ -148,6 +148,78 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
+
+    // Admin API: the secret stays in Cloudflare Worker secrets, never in public code.
+    if (url.pathname.startsWith("/api/admin/")) {
+      const supplied = request.headers.get("Authorization") || "";
+      const expected = env.ADMIN_TOKEN || "";
+      const token = supplied.startsWith("Bearer ") ? supplied.slice(7) : "";
+      const digest = async value => new Uint8Array(await crypto.subtle.digest(
+        "SHA-256", new TextEncoder().encode(value)
+      ));
+      const [a, b] = await Promise.all([digest(token), digest(expected)]);
+      let mismatch = a.length ^ b.length;
+      for (let i = 0; i < Math.max(a.length, b.length); i++) {
+        mismatch |= (a[i] || 0) ^ (b[i] || 0);
+      }
+      if (!expected || !token || mismatch !== 0) {
+        return Response.json({status:"error", message:"Accesso non autorizzato."}, {status:401});
+      }
+
+      if (url.pathname === "/api/admin/tracks" && request.method === "GET") {
+        try {
+          const result = await env.DB.prepare(`
+            SELECT t.id, t.title, t.artist, t.year, t.language, t.genre, t.album,
+                   t.video_url, t.video_status, t.verification_status, t.research_status,
+                   t.composition_year, t.recording_year, t.first_release_year,
+                   c.name AS country
+            FROM tracks t
+            LEFT JOIN countries c ON c.id = t.country_id
+            WHERE t.approved = 0
+            ORDER BY t.created_at DESC, t.id DESC
+            LIMIT 100
+          `).all();
+          return Response.json({status:"success", tracks:result.results || []});
+        } catch (error) {
+          return Response.json({status:"error", message:error.message}, {status:500});
+        }
+      }
+
+      if (url.pathname === "/api/admin/tracks" && request.method === "POST") {
+        try {
+          const body = await request.json();
+          const id = Number(body.id);
+          const decision = body.decision;
+          if (!Number.isInteger(id) || id < 1 || !["approve","reject"].includes(decision)) {
+            return Response.json({status:"error", message:"Richiesta non valida."}, {status:400});
+          }
+          const approved = decision === "approve" ? 1 : -1;
+          const result = await env.DB.prepare(
+            "UPDATE tracks SET approved = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND approved = 0"
+          ).bind(approved, id).run();
+          if (!result.meta?.changes) {
+            return Response.json({status:"error", message:"Brano non trovato o già revisionato."}, {status:404});
+          }
+          return Response.json({status:"success", id, decision});
+        } catch (error) {
+          // Older databases may not have updated_at; retry without that optional timestamp.
+          if (String(error.message).includes("updated_at")) {
+            try {
+              const body = await request.clone().json();
+              const approved = body.decision === "approve" ? 1 : -1;
+              const result = await env.DB.prepare(
+                "UPDATE tracks SET approved = ? WHERE id = ? AND approved = 0"
+              ).bind(approved, Number(body.id)).run();
+              if (result.meta?.changes) return Response.json({status:"success", id:Number(body.id), decision:body.decision});
+            } catch (_) {}
+          }
+          return Response.json({status:"error", message:error.message}, {status:500});
+        }
+      }
+
+      return Response.json({status:"error", message:"Endpoint amministrativo non trovato."}, {status:404});
+    }
+
     if (url.pathname === "/api/status") {
       try {
         const result = await env.DB.prepare("SELECT 1 AS connected").first();
