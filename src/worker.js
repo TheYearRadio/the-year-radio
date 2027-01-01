@@ -477,7 +477,7 @@ export default {
           const continentParam=(url.searchParams.get("continent")||"").trim();
           if(yearParam!==null){
             const year=Number(yearParam);
-            if(!Number.isInteger(year)||!Number.isInteger(endYear)||year<1970||endYear<year||endYear>2027) return Response.json({status:"error",message:"Decennio non valido."},{status:400});
+            if(!Number.isInteger(year)||year<1970||year>2027) return Response.json({status:"error",message:"Anno non valido."},{status:400});
             where.push("year=?");values.push(year);
           }
           if(modeParam){
