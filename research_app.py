@@ -157,43 +157,52 @@ def unwrap_google_url(url):
 
 
 def google_search(query, limit=8):
-    """Public Google Search HTML; no Google API or YouTube Data API."""
-    response = requests.get(
-        "https://www.google.com/search",
-        params={"q": query, "num": limit, "gbv": "1"},
-        headers={
-            "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/131.0 Safari/537.36",
-            "Accept-Language": "en-US,en;q=0.9",
-        },
-        timeout=25,
-    )
-    response.raise_for_status()
-    soup = BeautifulSoup(response.text, "html.parser")
-    results = []
-    seen = set()
-    for link in soup.select("a"):
-        heading = link.find("h3")
-        if not heading:
-            continue
-        url = unwrap_google_url(link.get("href", ""))
-        if not url.startswith(("http://", "https://")):
-            continue
-        host = urlparse(url).netloc.lower()
-        if not host or host == "google.com" or host.endswith(".google.com") or url in seen:
-            continue
-        parent = link
-        for _ in range(4):
-            if parent.parent:
-                parent = parent.parent
-        title = heading.get_text(" ", strip=True)
-        snippet = parent.get_text(" ", strip=True)
-        if BLOCK_TERMS.search(title + " " + snippet):
-            continue
-        seen.add(url)
-        results.append({"title": title, "url": url, "snippet": snippet[:700]})
-        if len(results) >= limit:
-            break
-    return results
+    """Try public Google HTML first; fall back to DuckDuckGo if Google rate-limits."""
+    try:
+        response = requests.get(
+            "https://www.google.com/search",
+            params={"q": query, "num": limit, "gbv": "1"},
+            headers={
+                "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/131.0 Safari/537.36",
+                "Accept-Language": "en-US,en;q=0.9",
+            },
+            timeout=25,
+        )
+        response.raise_for_status()
+        soup = BeautifulSoup(response.text, "html.parser")
+        results = []
+        seen = set()
+        for link in soup.select("a"):
+            heading = link.find("h3")
+            if not heading:
+                continue
+            url = unwrap_google_url(link.get("href", ""))
+            if not url.startswith(("http://", "https://")):
+                continue
+            host = urlparse(url).netloc.lower()
+            if not host or host == "google.com" or host.endswith(".google.com") or url in seen:
+                continue
+            parent = link
+            for _ in range(4):
+                if parent.parent:
+                    parent = parent.parent
+            title = heading.get_text(" ", strip=True)
+            snippet = parent.get_text(" ", strip=True)
+            if BLOCK_TERMS.search(title + " " + snippet):
+                continue
+            seen.add(url)
+            results.append({"title": title, "url": url, "snippet": snippet[:700]})
+            if len(results) >= limit:
+                break
+        if results:
+            return results
+    except requests.RequestException:
+        # Google may temporarily return HTTP 429 or a network error.
+        pass
+
+    # Use the already-integrated public DuckDuckGo HTML search as a fallback.
+    # These are still external web sources, not a music database or paid API.
+    return ddg_search(query, limit=limit)
 
 
 def verify_web_evidence(title, artist, claimed_year, country, start_year, end_year, model):
