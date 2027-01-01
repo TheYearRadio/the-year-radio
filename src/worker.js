@@ -270,8 +270,8 @@ async function enrichCandidates(items, year, terms, env) {
   );
 }
 
-async function getApprovedTracks({year,mode,country,continent,exclude=[],count=10},env){
- const where=["year = ?","editorial_status = 'approved'","mode = ?"], values=[year,mode];
+async function getApprovedTracks({year,endYear=year,mode,country,continent,exclude=[],count=10},env){
+ const where=["year BETWEEN ? AND ?","editorial_status = 'approved'","mode = ?"], values=[year,endYear,mode];
  if(mode==="national"){where.push("lower(country)=lower(?)");values.push(country);}
  if(mode==="continental"){where.push("lower(continent)=lower(?)");values.push(continent);}
  const ids=[...new Set(exclude)].filter(id=>/^[a-zA-Z0-9_-]{6,20}$/.test(id)).slice(0,100);
@@ -477,7 +477,7 @@ export default {
           const continentParam=(url.searchParams.get("continent")||"").trim();
           if(yearParam!==null){
             const year=Number(yearParam);
-            if(!Number.isInteger(year)||year<1970||year>new Date().getFullYear()) return Response.json({status:"error",message:"Anno non valido."},{status:400});
+            if(!Number.isInteger(year)||!Number.isInteger(endYear)||year<1970||endYear<year||endYear>2027) return Response.json({status:"error",message:"Decennio non valido."},{status:400});
             where.push("year=?");values.push(year);
           }
           if(modeParam){
@@ -587,6 +587,7 @@ export default {
 
     if (url.pathname === "/api/youtube/session" || url.pathname === "/api/youtube/next") {
       const year=Number(url.searchParams.get("year"));
+      const endYear=Number(url.searchParams.get("endYear")||year);
       const mode=(url.searchParams.get("mode")||"world").toLowerCase();
       const country=(url.searchParams.get("country")||"").trim();
       const continent=(url.searchParams.get("continent")||"").trim();
@@ -598,8 +599,8 @@ export default {
         if(mode==="national"&&!country) return Response.json({status:"error",message:"Seleziona un paese."},{status:400});
         if(mode==="continental"&&!continent) return Response.json({status:"error",message:"Seleziona un continente."},{status:400});
         if(url.searchParams.has("exclude")) exclude=url.searchParams.get("exclude").split(",").filter(Boolean).slice(0,100);
-        const tracks=await getApprovedTracks({year,mode,country,continent,exclude,count},env);
-        return Response.json({status:"success",year,mode,country:country||null,continent:continent||null,source:"approved_archive",returned:tracks.length,tracks});
+        const tracks=await getApprovedTracks({year,endYear,mode,country,continent,exclude,count},env);
+        return Response.json({status:"success",year,endYear,mode,country:country||null,continent:continent||null,source:"approved_archive",returned:tracks.length,tracks});
       }catch(error){
         return Response.json({status:"error",message:error.message||"Impossibile caricare i brani approvati dall'archivio."},{status:502});
       }
