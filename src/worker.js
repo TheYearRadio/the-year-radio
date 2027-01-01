@@ -82,6 +82,102 @@ function extractYouTubeId(value) {
   return null;
 }
 
+async function youtubeApi(path, params, env) {
+  const endpoint = new URL("https://www.googleapis.com/youtube/v3/" + path);
+  for (const [key, value] of Object.entries({...params, key: env.YOUTUBE_API_KEY})) {
+    if (value !== undefined && value !== null && value !== "") endpoint.searchParams.set(key, String(value));
+  }
+  const response = await fetch(endpoint);
+  if (!response.ok) {
+    const body = await response.text();
+    throw new Error("YouTube API " + path + " error " + response.status + ": " + body.slice(0, 240));
+  }
+  return response.json();
+}
+
+async function importPlaylistSearch({query, year, mode, country, continent}, env) {
+  if (!env.YOUTUBE_API_KEY) throw new Error("Chiave YouTube API non configurata.");
+  const search = await youtubeApi("search", {
+    part: "snippet", type: "playlist", maxResults: 5, q: query, order: "relevance"
+  }, env);
+  const playlists = search.items || [];
+  const collected = new Map();
+  let playlistPages = 0;
+
+  for (const playlist of playlists) {
+    const playlistId = playlist.id?.playlistId;
+    if (!playlistId) continue;
+    let pageToken = "";
+    for (let page = 0; page < 2; page++) {
+      const pageData = await youtubeApi("playlistItems", {
+        part: "snippet,contentDetails", playlistId, maxResults: 50, pageToken
+      }, env);
+      playlistPages++;
+      for (const item of pageData.items || []) {
+        const videoId = item.contentDetails?.videoId || item.snippet?.resourceId?.videoId;
+        if (!videoId || collected.has(videoId)) continue;
+        collected.set(videoId, {
+          videoId,
+          playlistTitle: playlist.snippet?.title || "Playlist YouTube",
+          playlistChannel: playlist.snippet?.channelTitle || ""
+        });
+      }
+      pageToken = pageData.nextPageToken || "";
+      if (!pageToken || collected.size >= 500) break;
+    }
+    if (collected.size >= 500) break;
+  }
+
+  const ids = [...collected.keys()];
+  const videos = [];
+  for (let start = 0; start < ids.length; start += 50) {
+    const data = await youtubeApi("videos", {
+      part: "snippet,contentDetails,status", id: ids.slice(start, start + 50).join(",")
+    }, env);
+    videos.push(...(data.items || []));
+  }
+  const byId = new Map(videos.map(video => [video.id, video]));
+  const statements = [];
+  let unavailable = 0;
+  for (const id of ids) {
+    const video = byId.get(id);
+    if (!video) { unavailable++; continue; }
+    const seconds = durationToSeconds(video.contentDetails?.duration || "");
+    if (seconds < 60 || seconds > 900 || video.status?.embeddable === false) {
+      unavailable++;
+      continue;
+    }
+    const snippet = video.snippet || {};
+    const source = collected.get(id);
+    const sourceNote = "Raccolto dalla playlist YouTube: " + source.playlistTitle +
+      (source.playlistChannel ? " · Canale playlist: " + source.playlistChannel : "");
+    const description = [sourceNote, snippet.description || ""].filter(Boolean).join("\n\n");
+    statements.push(env.DB.prepare(\`
+      INSERT OR IGNORE INTO review_candidates
+        (video_id,title,channel,year,mode,country,continent,video_url,description,thumbnail,score,duration_seconds,published_at)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
+    \`).bind(
+      id, snippet.title || "Titolo non disponibile", snippet.channelTitle || "",
+      year, mode, mode === "national" ? country : null,
+      mode === "continental" ? continent : null,
+      "https://www.youtube.com/watch?v=" + id, description,
+      snippet.thumbnails?.medium?.url || null, null, seconds, snippet.publishedAt || null
+    ));
+  }
+  for (let start = 0; start < statements.length; start += 100) {
+    await env.DB.batch(statements.slice(start, start + 100));
+  }
+  return {
+    playlists_found: playlists.length,
+    videos_collected: ids.length,
+    candidates_checked: videos.length,
+    imported: statements.length,
+    unavailable,
+    playlist_pages: playlistPages,
+    playlist_titles: playlists.map(item => item.snippet?.title || "Playlist senza titolo")
+  };
+}
+
 async function fetchManualVideos(ids, env) {
   if (!env.YOUTUBE_API_KEY) throw new Error("Chiave YouTube API non configurata.");
   const found = [];
@@ -243,6 +339,30 @@ export default {
           });
         } catch (error) {
           return Response.json({status:"error", message:error.message || "Ricerca non riuscita."}, {status:502});
+        }
+      }
+
+      if (url.pathname === "/api/admin/import-playlists" && request.method === "POST") {
+        try {
+          const body = await request.json();
+          const year = Number(body.year);
+          const mode = String(body.mode || "national").toLowerCase();
+          const country = String(body.country || "").trim();
+          const continent = String(body.continent || "").trim();
+          const query = String(body.query || "").trim();
+          if (!Number.isInteger(year) || year < 1970 || year > new Date().getFullYear() ||
+              !["national","continental","world"].includes(mode) ||
+              (mode === "national" && !country) || (mode === "continental" && !continent) ||
+              !query || query.length > 200) {
+            return Response.json({status:"error",message:"Anno, area o frase di ricerca non validi."},{status:400});
+          }
+          const result = await importPlaylistSearch({query,year,mode,country,continent},env);
+          return Response.json({
+            status:"success",year,mode,query,...result,
+            message: result.imported + " video aggiunti alla coda di revisione dalle playlist. I duplicati già presenti non sono stati reinseriti."
+          });
+        } catch (error) {
+          return Response.json({status:"error",message:error.message || "Ricerca delle playlist non riuscita."},{status:502});
         }
       }
 
