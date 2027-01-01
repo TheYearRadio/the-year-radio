@@ -31,3 +31,10 @@ Archive v2 uses new tables. The existing `review_candidates` table is intentiona
 ## Playback
 
 YouTube remains the playback provider through the official embedded player. The archive stores YouTube video IDs and metadata; it does not extract or re-host audio.
+
+
+## Compliance gate — do not activate automatic API aggregation
+
+The official YouTube API Services Developer Policies restrict aggregation of API Data relating to channels owned by different content owners. A global archive that collects and combines playlist/video metadata across unrelated channels may therefore require a different compliant data source or explicit written authorization.
+
+The automatic crawler is intentionally not implemented or enabled in this branch. Do not deploy a cross-channel YouTube Data API crawler until this policy question has been resolved with YouTube API Services. The schema and decade model are design work only; they do not authorize collection or aggregation.
