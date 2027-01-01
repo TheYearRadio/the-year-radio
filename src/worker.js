@@ -493,7 +493,7 @@ export default {
           `).bind(...values).all();
           const tracks = (result.results||[]).filter(track =>
             status !== "pending" || extractReleaseYear(track.title || "", track.description || "") === Number(track.year)
-          ).slice(0,150);
+          ).slice(0,status === "pending" ? 150 : 1000);
           return Response.json({status:"success",filter:status,tracks,truncated:(result.results||[]).length===1000});
         }catch(error){return Response.json({status:"error",message:error.message},{status:500});}
       }
