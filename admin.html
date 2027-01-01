@@ -53,6 +53,17 @@ button.secondary{background:transparent;color:var(--text)}button.reject{backgrou
  <div id="archive-continent-wrap" class="hidden"><label for="archive-continent">Continente</label><input id="archive-continent" type="text" placeholder="Es. Europe, Africa"></div>
 </div>
 <div class="actions"><button id="load-archive" type="button">Mostra playlist approvata</button></div>
+<div class="panel" style="margin-top:14px">
+ <h3>Destinazione dei brani selezionati</h3>
+ <div class="fields">
+  <div><label for="move-year">Nuovo anno</label><input id="move-year" type="number" min="1970" max="2027" value="1970"></div>
+  <div><label for="move-mode">Nuova modalità</label><select id="move-mode"><option value="national">National Radio</option><option value="continental">Continental Radio</option><option value="world">World Radio</option></select></div>
+  <div id="move-country-wrap"><label for="move-country">Nuovo paese</label><input id="move-country" type="text" placeholder="Es. Italy, Brazil, Japan"></div>
+  <div id="move-continent-wrap" class="hidden"><label for="move-continent">Nuovo continente</label><input id="move-continent" type="text" placeholder="Es. Europe, Africa"></div>
+ </div>
+ <div class="actions"><button id="move-selected" type="button">Sposta selezionati</button><button id="delete-selected" class="reject" type="button">Elimina selezionati</button></div>
+ <p class="meta">Puoi selezionare più brani. Lo spostamento cambia la loro destinazione senza creare duplicati. L'eliminazione rimuove definitivamente i brani dall'archivio approvato.</p>
+</div>
 <p id="archive-status" class="meta" aria-live="polite"></p>
 <div id="archive-tracks"></div>
 </section>
@@ -161,7 +172,9 @@ async function loadApprovedPlaylist(){
   if(!tracks.length){const empty=document.createElement("p");empty.className="meta";empty.textContent="Nessun brano approvato per questa selezione.";target.append(empty);return;}
   tracks.forEach((track,index)=>{
    const card=document.createElement("article");card.className="track";
-   const title=document.createElement("h2"),number=document.createElement("span");number.className="meta";number.textContent=String(index+1).padStart(2,"0")+" · ";
+   const pick=document.createElement("input");pick.type="checkbox";pick.className="archive-pick";pick.value=String(track.id);pick.setAttribute("aria-label","Seleziona "+(track.title||"brano"));pick.style.width="auto";pick.style.marginRight="10px";
+   const title=document.createElement("h2");title.append(pick);
+   const number=document.createElement("span");number.className="meta";number.textContent=String(index+1).padStart(2,"0")+" · ";
    title.append(number,document.createTextNode(track.title||"Titolo non disponibile"));
    const meta=document.createElement("p");meta.className="meta";meta.textContent=[track.channel||track.artist||"Canale non indicato",track.year,track.country||track.continent||"World","Verifica: "+(track.verification_status||"pending")].filter(Boolean).join(" · ");
    card.append(title,meta);
@@ -172,7 +185,44 @@ async function loadApprovedPlaylist(){
  }catch(error){$("archive-status").textContent=error.message;}
  finally{$("load-archive").disabled=false;}
 }
-updateArchiveFields();
+function updateMoveFields(){
+ const mode=$("move-mode").value;
+ $("move-country-wrap").classList.toggle("hidden",mode!=="national");
+ $("move-continent-wrap").classList.toggle("hidden",mode!=="continental");
+}
+$("move-mode").addEventListener("change",updateMoveFields);
+function selectedArchiveIds(){
+ return [...document.querySelectorAll(".archive-pick:checked")].map(input=>Number(input.value));
+}
+$("move-selected").addEventListener("click",async()=>{
+ const ids=selectedArchiveIds(),year=Number($("move-year").value),mode=$("move-mode").value;
+ const country=$("move-country").value.trim(),continent=$("move-continent").value.trim();
+ if(!ids.length){$("archive-status").textContent="Seleziona almeno un brano.";return;}
+ if(!Number.isInteger(year)||year<1970||year>2027||(mode==="national"&&!country)||(mode==="continental"&&!continent)){
+  $("archive-status").textContent="Completa i dati della nuova destinazione.";return;
+ }
+ if(!confirm("Spostare "+ids.length+" brani nella nuova destinazione?"))return;
+ $("move-selected").disabled=true;
+ try{
+  const result=await api("/api/admin/tracks",{method:"POST",body:JSON.stringify({action:"move",ids,year,mode,country,continent})});
+  $("archive-status").textContent=result.changed+" brani spostati correttamente.";
+  await loadApprovedPlaylist();
+ }catch(error){$("archive-status").textContent=error.message;}
+ finally{$("move-selected").disabled=false;}
+});
+$("delete-selected").addEventListener("click",async()=>{
+ const ids=selectedArchiveIds();
+ if(!ids.length){$("archive-status").textContent="Seleziona almeno un brano.";return;}
+ if(!confirm("Eliminare definitivamente "+ids.length+" brani dall'archivio approvato?"))return;
+ $("delete-selected").disabled=true;
+ try{
+  const result=await api("/api/admin/tracks",{method:"POST",body:JSON.stringify({action:"delete",ids})});
+  $("archive-status").textContent=result.changed+" brani eliminati dall'archivio approvato.";
+  await loadApprovedPlaylist();
+ }catch(error){$("archive-status").textContent=error.message;}
+ finally{$("delete-selected").disabled=false;}
+});
+updateArchiveFields();updateMoveFields();
 
 $("logout").addEventListener("click",()=>{adminToken="";$("token").value="";$("queue").classList.add("hidden");$("login").classList.remove("hidden");status("Sessione terminata.");});
 
