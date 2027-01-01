@@ -15,7 +15,7 @@ function extractReleaseYear(title = "", description = "") {
     .normalize("NFKD").toLowerCase()
     .replace(/[–—]/g, "-");
   const year = "(19[0-9]{2}|20[0-9]{2})";
-  const cue = "(?:originally\\s+released|original\\s+release|release(?:d)?|issued|uscit[oa]|pubblicat[oa]|edito|anno\\s+(?:di\\s+)?uscita|single\\s+from|album\\s+from|singolo\\s+del|album\\s+del)";
+  const cue = "(?:originally\\s+released|original\\s+release|release\\s+date|release\\s+year|year\\s+of\\s+release|release(?:d)?|issued|uscit[oa]|pubblicat[oa]|edito|anno\\s+(?:di\\s+)?(?:uscita|pubblicazione)|single\\s+from|album\\s+from|singolo\\s+del|album\\s+del)";
   const matches = new Set();
   const forward = new RegExp(cue + "\\s*(?:in|on|during|nel|nell['’]|del|di)?\\s*[:,-]?\\s*" + year, "g");
   const reverse = new RegExp(year + "\\s*(?:original\\s+)?(?:release|edition|uscita|pubblicazione)", "g");
