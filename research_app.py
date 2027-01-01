@@ -240,6 +240,7 @@ def build_research(country, start_year, end_year, model, progress):
             continue
 
         progress.write(f"Verifica MusicBrainz {index}/{min(len(proposed), 10)}: {artist} — {title}")
+        time.sleep(1.1)  # MusicBrainz requests are deliberately spaced to respect its public API policy.
         try:
             mb_matches = verify_musicbrainz(title, artist, start_year, end_year)
         except requests.RequestException as exc:
@@ -252,7 +253,6 @@ def build_research(country, start_year, end_year, model, progress):
         if year not in verified_years:
             year = sorted(verified_years)[0]
 
-        time.sleep(1.1)
         progress.write(f"Ricerca video YouTube finale: {artist} — {title}")
         try:
             youtube_url, youtube_title = find_youtube_video(title, artist)
