@@ -209,6 +209,7 @@ async function importPlaylistSearch({queries, year, mode, country, continent}, e
   };
 }
 
+const VALID_DECADES = {"1970-1979":[1970,1979],"1980-1989":[1980,1989],"1990-1999":[1990,1999],"2000-2009":[2000,2009],"2010-2019":[2010,2019],"2020-2027":[2020,2027]};
 const COUNTRY_CONTINENTS = {"Algeria":"Africa","Angola":"Africa","Benin":"Africa","Botswana":"Africa","Burkina Faso":"Africa","Burundi":"Africa","Cabo Verde":"Africa","Cameroon":"Africa","Central African Republic":"Africa","Chad":"Africa","Comoros":"Africa","Democratic Republic of the Congo":"Africa","Republic of the Congo":"Africa","Djibouti":"Africa","Egypt":"Africa","Equatorial Guinea":"Africa","Eritrea":"Africa","Eswatini":"Africa","Ethiopia":"Africa","Gabon":"Africa","Gambia":"Africa","Ghana":"Africa","Guinea":"Africa","Guinea-Bissau":"Africa","Ivory Coast":"Africa","Kenya":"Africa","Lesotho":"Africa","Liberia":"Africa","Libya":"Africa","Madagascar":"Africa","Malawi":"Africa","Mali":"Africa","Mauritania":"Africa","Mauritius":"Africa","Morocco":"Africa","Mozambique":"Africa","Namibia":"Africa","Niger":"Africa","Nigeria":"Africa","Rwanda":"Africa","Sao Tome and Principe":"Africa","Senegal":"Africa","Seychelles":"Africa","Sierra Leone":"Africa","Somalia":"Africa","South Africa":"Africa","South Sudan":"Africa","Sudan":"Africa","Tanzania":"Africa","Togo":"Africa","Tunisia":"Africa","Uganda":"Africa","Zambia":"Africa","Zimbabwe":"Africa","Afghanistan":"Asia","Armenia":"Asia","Azerbaijan":"Asia","Bahrain":"Asia","Bangladesh":"Asia","Bhutan":"Asia","Brunei":"Asia","Cambodia":"Asia","China":"Asia","Georgia":"Asia","India":"Asia","Indonesia":"Asia","Iran":"Asia","Iraq":"Asia","Israel":"Asia","Japan":"Asia","Jordan":"Asia","Kazakhstan":"Asia","Kuwait":"Asia","Kyrgyzstan":"Asia","Laos":"Asia","Lebanon":"Asia","Malaysia":"Asia","Maldives":"Asia","Mongolia":"Asia","Myanmar":"Asia","Nepal":"Asia","North Korea":"Asia","Oman":"Asia","Pakistan":"Asia","Palestine":"Asia","Philippines":"Asia","Qatar":"Asia","Saudi Arabia":"Asia","Singapore":"Asia","South Korea":"Asia","Sri Lanka":"Asia","Syria":"Asia","Taiwan":"Asia","Tajikistan":"Asia","Thailand":"Asia","Timor-Leste":"Asia","Turkey":"Asia","Turkmenistan":"Asia","United Arab Emirates":"Asia","Uzbekistan":"Asia","Vietnam":"Asia","Yemen":"Asia","Albania":"Europe","Andorra":"Europe","Austria":"Europe","Belarus":"Europe","Belgium":"Europe","Bosnia and Herzegovina":"Europe","Bulgaria":"Europe","Croatia":"Europe","Cyprus":"Europe","Czechia":"Europe","Denmark":"Europe","Estonia":"Europe","Finland":"Europe","France":"Europe","Germany":"Europe","Greece":"Europe","Hungary":"Europe","Iceland":"Europe","Ireland":"Europe","Italy":"Europe","Kosovo":"Europe","Latvia":"Europe","Liechtenstein":"Europe","Lithuania":"Europe","Luxembourg":"Europe","Malta":"Europe","Moldova":"Europe","Monaco":"Europe","Montenegro":"Europe","Netherlands":"Europe","North Macedonia":"Europe","Norway":"Europe","Poland":"Europe","Portugal":"Europe","Romania":"Europe","Russia":"Europe","San Marino":"Europe","Serbia":"Europe","Slovakia":"Europe","Slovenia":"Europe","Spain":"Europe","Sweden":"Europe","Switzerland":"Europe","Ukraine":"Europe","United Kingdom":"Europe","Vatican City":"Europe","Antigua and Barbuda":"North America","Bahamas":"North America","Barbados":"North America","Belize":"North America","Canada":"North America","Costa Rica":"North America","Cuba":"North America","Dominica":"North America","Dominican Republic":"North America","El Salvador":"North America","Grenada":"North America","Guatemala":"North America","Haiti":"North America","Honduras":"North America","Jamaica":"North America","Mexico":"North America","Nicaragua":"North America","Panama":"North America","Saint Kitts and Nevis":"North America","Saint Lucia":"North America","Saint Vincent and the Grenadines":"North America","Trinidad and Tobago":"North America","United States":"North America","Argentina":"South America","Bolivia":"South America","Brazil":"South America","Chile":"South America","Colombia":"South America","Ecuador":"South America","Guyana":"South America","Paraguay":"South America","Peru":"South America","Suriname":"South America","Uruguay":"South America","Venezuela":"South America","Australia":"Oceania","Fiji":"Oceania","Kiribati":"Oceania","Marshall Islands":"Oceania","Micronesia":"Oceania","Nauru":"Oceania","New Zealand":"Oceania","Palau":"Oceania","Papua New Guinea":"Oceania","Samoa":"Oceania","Solomon Islands":"Oceania","Tonga":"Oceania","Tuvalu":"Oceania","Vanuatu":"Oceania"};
 function continentForCountry(country) {
   const normalized = String(country || "").trim().toLowerCase();
@@ -354,9 +355,9 @@ export default {
           const decade = url.searchParams.get("decade") || "";
           const country = (url.searchParams.get("country") || "").trim();
           if (decade) {
-            const match = decade.match(/^(1970|1980|1990|2000|2010|2020)-(1979|1989|1999|2009|2019|2027)$/);
-            if (!match) return Response.json({status:"error",message:"Decennio non valido."},{status:400});
-            where.push("decade_start=?"); values.push(Number(match[1]));
+            const range = VALID_DECADES[decade];
+            if (!range) return Response.json({status:"error",message:"Decennio non valido."},{status:400});
+            where.push("decade_start=?"); values.push(range[0]);
           }
           if (country) { where.push("lower(country)=lower(?)"); values.push(country); }
           const result = await env.DB.prepare(`
@@ -373,19 +374,19 @@ export default {
           const body = await request.json();
           const rawUrls = Array.isArray(body.urls) ? body.urls : [];
           const decade = String(body.decade || "");
-          const match = decade.match(/^(1970|1980|1990|2000|2010|2020)-(1979|1989|1999|2009|2019|2027)$/);
+          const range = VALID_DECADES[decade];
           const country = String(body.country || "").trim();
           const continent = continentForCountry(country);
-          if (!rawUrls.length || !match || !country || !continent) {
+          if (!rawUrls.length || !range || !country || !continent) {
             return Response.json({status:"error",message:"URL, decennio e paese valido sono obbligatori."},{status:400});
           }
-          const decadeStart=Number(match[1]), decadeEnd=Number(match[2]);
+          const decadeStart=range[0], decadeEnd=range[1];
           const ids=[...new Set(rawUrls.map(extractYouTubeId).filter(Boolean))];
           if (!ids.length) return Response.json({status:"error",message:"Non ho trovato URL YouTube validi."},{status:400});
           if (ids.length>100) return Response.json({status:"error",message:"Puoi aggiungere al massimo 100 video per volta."},{status:400});
           const videos=await fetchManualVideos(ids,env);
           const byId=new Map(videos.map(video=>[video.id,video]));
-          let added=0,duplicates=0,skipped=0;
+          let added=0,duplicates=0,skipped=rawUrls.length-ids.length;
           const statements=[];
           for(const id of ids){
             const video=byId.get(id);
@@ -406,7 +407,6 @@ export default {
             added=results.reduce((sum,result)=>sum+(result.meta?.changes||0),0);
             duplicates=statements.length-added;
           }
-          skipped+=ids.length-videos.length;
           return Response.json({status:"success",added,duplicates,skipped,message:`${added} brani aggiunti alla libreria · ${duplicates} duplicati · ${skipped} non disponibili o non incorporabili.`});
         } catch(error) {
           return Response.json({status:"error",message:error.message||"Aggiunta dei brani non riuscita."},{status:502});
