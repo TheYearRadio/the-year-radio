@@ -273,22 +273,28 @@ export default {
             if (seconds < 60 || seconds > 900 || video.status?.embeddable === false) { skipped++; continue; }
             const snippet = video.snippet || {};
             statements.push(env.DB.prepare(`
-              INSERT OR IGNORE INTO review_candidates
-                (video_id,title,channel,year,mode,country,continent,video_url,description,thumbnail,score,duration_seconds,published_at)
-              VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
+              INSERT INTO review_candidates
+                (video_id,title,channel,year,mode,country,continent,video_url,description,thumbnail,score,duration_seconds,published_at,editorial_status,reviewed_at)
+              VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+              ON CONFLICT(video_id) DO UPDATE SET
+                editorial_status = CASE WHEN excluded.editorial_status = 'approved' THEN 'approved' ELSE review_candidates.editorial_status END,
+                reviewed_at = CASE WHEN excluded.editorial_status = 'approved' THEN CURRENT_TIMESTAMP ELSE review_candidates.reviewed_at END
             `).bind(
               id, snippet.title || "Titolo non disponibile", snippet.channelTitle || "",
               year, mode, mode === "national" ? country : null,
               mode === "continental" ? continent : null,
               `https://www.youtube.com/watch?v=${id}`, snippet.description || "",
-              snippet.thumbnails?.medium?.url || null, null, seconds, snippet.publishedAt || null
+              snippet.thumbnails?.medium?.url || null, null, seconds, snippet.publishedAt || null,
+              body.approve === true ? "approved" : "pending", body.approve === true ? new Date().toISOString() : null
             ));
           }
           if (statements.length) await env.DB.batch(statements);
           return Response.json({
             status:"success", received:rawUrls.length, valid:ids.length,
             imported:statements.length, skipped,
-            message:`${statements.length} video aggiunti alla coda di revisione. I duplicati già presenti non vengono reinseriti.`
+            message: body.approve === true
+              ? `${statements.length} video elaborati: approvati e disponibili nell'archivio radio. I duplicati già approvati restano nell'archivio.`
+              : `${statements.length} video aggiunti alla coda di revisione. I duplicati già presenti non vengono reinseriti.`
           });
         } catch (error) {
           return Response.json({status:"error",message:error.message || "Importazione manuale non riuscita."},{status:502});
