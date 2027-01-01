@@ -489,6 +489,20 @@ export default {
           if (!Number.isInteger(id) || id < 1 || !["approve","reject"].includes(decision)) {
             return Response.json({status:"error", message:"Richiesta non valida."}, {status:400});
           }
+          if (decision === "approve") {
+            const candidate = await env.DB.prepare(
+              "SELECT title,description,year FROM review_candidates WHERE id = ? AND editorial_status = 'pending'"
+            ).bind(id).first();
+            if (!candidate) {
+              return Response.json({status:"error", message:"Candidato non trovato o già revisionato."}, {status:404});
+            }
+            if (extractReleaseYear(candidate.title || "", candidate.description || "") !== Number(candidate.year)) {
+              return Response.json({
+                status:"error",
+                message:"Approvazione bloccata: nella descrizione non è presente un anno di uscita esplicito e corrispondente all'anno selezionato."
+              }, {status:422});
+            }
+          }
           const status = decision === "approve" ? "approved" : "rejected";
           const result = await env.DB.prepare(
             "UPDATE review_candidates SET editorial_status = ?, reviewed_at = CURRENT_TIMESTAMP WHERE id = ? AND editorial_status = 'pending'"
