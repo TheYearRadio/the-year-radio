@@ -1,6 +1,6 @@
 document.addEventListener("DOMContentLoaded", () => {
   const $ = (selector) => document.querySelector(selector);
-  const yearDisplay = $(".year"), player = $("#youtube-player");
+  const yearDisplay = $(".year"), playerFrame = $("#youtube-player");
   const titleDisplay = $(".track-title"), detailsDisplay = $(".track-details");
   const yearSelector = $("#year-select"), modeSelector = $("#radio-mode");
   const countrySelector = $("#country-select"), continentSelector = $("#continent-select");
@@ -49,7 +49,7 @@ document.addEventListener("DOMContentLoaded", () => {
     "Yemen",
     "Zambia","Zimbabwe"
   ];
-  let year=1970, mode="national", country="Italy", continent="", tracks=[], currentIndex=0, loading=false;
+  let year=1970, mode="national", country="Italy", continent="", tracks=[], currentIndex=0, loading=false;\n  let ytPlayer=null, ytReady=false, pendingVideo=null, autoAdvancePending=false;
 
   for(let y=1970;y<=2027;y++){const option=document.createElement("option");option.value=String(y);option.textContent=String(y);yearSelector.appendChild(option);}
   yearSelector.value="1970";
@@ -67,9 +67,48 @@ document.addEventListener("DOMContentLoaded", () => {
     const track=tracks[index];if(!track)return;
     currentIndex=index;yearDisplay.textContent=String(year);titleDisplay.textContent=track.title;
     detailsDisplay.textContent=[track.channel,country||continent||mode.toUpperCase(),year].filter(Boolean).join(" · ");
-    player.src="https://www.youtube.com/embed/"+track.videoId+"?rel=0"+(autoplay?"&autoplay=1":"");
+    pendingVideo={videoId:track.videoId,autoplay};
+    if(ytReady&&ytPlayer){
+      if(autoplay)ytPlayer.loadVideoById(track.videoId);
+      else ytPlayer.cueVideoById(track.videoId);
+      pendingVideo=null;
+    }
     saveSession();
   }
+  function onYouTubeReady(){
+    if(ytReady)return;
+    ytPlayer=new YT.Player("youtube-player",{
+      playerVars:{rel:0,playsinline:1},
+      events:{
+        onReady:()=>{
+          ytReady=true;
+          if(pendingVideo){
+            const next=pendingVideo;pendingVideo=null;
+            if(next.autoplay)ytPlayer.loadVideoById(next.videoId);
+            else ytPlayer.cueVideoById(next.videoId);
+          }
+        },
+        onStateChange:event=>{
+          if(event.data===YT.PlayerState.ENDED&&!autoAdvancePending){
+            autoAdvancePending=true;
+            nextTrack().finally(()=>{autoAdvancePending=false;});
+          }
+        },
+        onError:event=>{
+          showMessage("Video unavailable","YouTube playback error ("+event.data+"). Moving to the next track…");
+          if(!autoAdvancePending){
+            autoAdvancePending=true;
+            nextTrack().finally(()=>{autoAdvancePending=false;});
+          }
+        }
+      }
+    });
+  }
+  window.onYouTubeIframeAPIReady=onYouTubeReady;
+  const youtubeApiScript=document.createElement("script");
+  youtubeApiScript.src="https://www.youtube.com/iframe_api";
+  youtubeApiScript.async=true;
+  document.head.appendChild(youtubeApiScript);
   function makeParams(exclude=[]){
     const params=new URLSearchParams({year:String(year),mode,...(country?{country}:{}),...(continent?{continent}:{})});
     if(exclude.length)params.set("exclude",exclude.join(","));return params;
@@ -78,7 +117,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if(loading)return;
     if(mode==="national"&&!country){showMessage("Choose a country","Select a country before tuning in.");return;}
     if(mode==="continental"&&!continent){showMessage("Choose a continent","Select a continent before tuning in.");return;}
-    loading=true;tracks=[];currentIndex=0;player.src="about:blank";
+    loading=true;tracks=[];currentIndex=0;pendingVideo=null;if(ytReady&&ytPlayer)ytPlayer.stopVideo();
     showMessage("Searching the world of music…","Building your radio session");
     try{
       const response=await fetch("/api/youtube/session?"+makeParams());const data=await response.json();
@@ -92,7 +131,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   async function nextTrack(){
     if(loading)return;
-    if(currentIndex<tracks.length-1){renderTrack(currentIndex+1);return;}
+    if(currentIndex<tracks.length-1){renderTrack(currentIndex+1,true);return;}
     if(!tracks.length){await startSession();return;}
     loading=true;showMessage("Searching for the next track…","Finding something new");
     try{
