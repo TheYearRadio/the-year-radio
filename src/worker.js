@@ -271,7 +271,7 @@ async function enrichCandidates(items, year, terms, env) {
 }
 
 async function getApprovedTracks({year,endYear=year,mode,country,continent,exclude=[],count=10},env){
- const where=["year BETWEEN ? AND ?","editorial_status = 'approved'","mode = ?","(description NOT LIKE '%[TYR_TEMP]%' OR created_at >= datetime('now', '-30 days'))"], values=[year,endYear,mode];
+ const where=["year BETWEEN ? AND ?","editorial_status = 'approved'","mode = ?","(description IS NULL OR description NOT LIKE '%[TYR_TEMP]%' OR created_at >= datetime('now', '-30 days'))"], values=[year,endYear,mode];
  if(mode==="national"){where.push("lower(country)=lower(?)");values.push(country);}
  if(mode==="continental"){where.push("lower(continent)=lower(?)");values.push(continent);}
  const ids=[...new Set(exclude)].filter(id=>/^[a-zA-Z0-9_-]{6,20}$/.test(id)).slice(0,100);
