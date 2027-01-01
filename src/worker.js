@@ -95,20 +95,30 @@ async function youtubeApi(path, params, env) {
   return response.json();
 }
 
-async function importPlaylistSearch({query, year, mode, country, continent}, env) {
+async function importPlaylistSearch({queries, year, mode, country, continent}, env) {
   if (!env.YOUTUBE_API_KEY) throw new Error("Chiave YouTube API non configurata.");
-  const search = await youtubeApi("search", {
-    part: "snippet", type: "playlist", maxResults: 5, q: query, order: "relevance"
-  }, env);
-  const playlists = search.items || [];
+  const playlistMap = new Map();
+  for (const query of queries) {
+    const search = await youtubeApi("search", {
+      part: "snippet", type: "playlist", maxResults: 5, q: query, order: "relevance"
+    }, env);
+    for (const playlist of search.items || []) {
+      const playlistId = playlist.id?.playlistId;
+      if (playlistId && !playlistMap.has(playlistId)) playlistMap.set(playlistId, playlist);
+      if (playlistMap.size >= 10) break;
+    }
+    if (playlistMap.size >= 10) break;
+  }
+  const playlists = [...playlistMap.values()];
   const collected = new Map();
   let playlistPages = 0;
 
+  // Scorre le pagine delle playlist trovate; limite di sicurezza complessivo per una singola ricerca.
   for (const playlist of playlists) {
     const playlistId = playlist.id?.playlistId;
     if (!playlistId) continue;
     let pageToken = "";
-    for (let page = 0; page < 2; page++) {
+    do {
       const pageData = await youtubeApi("playlistItems", {
         part: "snippet,contentDetails", playlistId, maxResults: 50, pageToken
       }, env);
@@ -123,8 +133,7 @@ async function importPlaylistSearch({query, year, mode, country, continent}, env
         });
       }
       pageToken = pageData.nextPageToken || "";
-      if (!pageToken || collected.size >= 500) break;
-    }
+    } while (pageToken && collected.size < 500);
     if (collected.size >= 500) break;
   }
 
@@ -170,7 +179,7 @@ async function importPlaylistSearch({query, year, mode, country, continent}, env
     imported += results.reduce((sum, result) => sum + (result.meta?.changes || 0), 0);
   }
   return {
-    playlists_found: playlists.length,
+    playlists_found: playlists.length,\n    search_queries: queries,
     videos_collected: ids.length,
     candidates_checked: videos.length,
     imported,
@@ -352,16 +361,24 @@ export default {
           const mode = String(body.mode || "national").toLowerCase();
           const country = String(body.country || "").trim();
           const continent = String(body.continent || "").trim();
-          const query = String(body.query || "").trim();
           if (!Number.isInteger(year) || year < 1970 || year > new Date().getFullYear() ||
-              !["national","continental","world"].includes(mode) ||
-              (mode === "national" && !country) || (mode === "continental" && !continent) ||
-              !query || query.length > 200) {
-            return Response.json({status:"error",message:"Anno, area o frase di ricerca non validi."},{status:400});
+              mode !== "national" || !country) {
+            return Response.json({status:"error",message:"Inserisci un anno valido e un paese."},{status:400});
           }
-          const result = await importPlaylistSearch({query,year,mode,country,continent},env);
+          const queries = country.toLowerCase() === "italy"
+            ? [
+                `playlist canzoni italiane ${year}`,
+                `successi italiani ${year} playlist`,
+                `hit parade Italia ${year} canzoni`
+              ]
+            : [
+                `${country} music playlist ${year}`,
+                `${country} popular songs hits ${year} playlist`,
+                `${year} songs from ${country} playlist`
+              ];
+          const result = await importPlaylistSearch({queries,year,mode,country,continent},env);
           return Response.json({
-            status:"success",year,mode,query,...result,
+            status:"success",year,mode,queries,...result,
             message: result.imported + " video aggiunti alla coda di revisione dalle playlist. I duplicati già presenti non sono stati reinseriti."
           });
         } catch (error) {
