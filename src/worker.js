@@ -271,7 +271,7 @@ async function enrichCandidates(items, year, terms, env) {
 }
 
 async function getApprovedTracks({year,endYear=year,mode,country,continent,exclude=[],count=10},env){
- const where=["year BETWEEN ? AND ?","editorial_status = 'approved'","mode = ?"], values=[year,endYear,mode];
+ const where=["year BETWEEN ? AND ?","editorial_status = 'approved'","mode = ?","(description NOT LIKE '%[TYR_TEMP]%' OR created_at >= datetime('now', '-30 days'))"], values=[year,endYear,mode];
  if(mode==="national"){where.push("lower(country)=lower(?)");values.push(country);}
  if(mode==="continental"){where.push("lower(continent)=lower(?)");values.push(continent);}
  const ids=[...new Set(exclude)].filter(id=>/^[a-zA-Z0-9_-]{6,20}$/.test(id)).slice(0,100);
@@ -404,6 +404,107 @@ export default {
           });
         } catch (error) {
           return Response.json({status:"error",message:error.message || "Ricerca delle playlist non riuscita."},{status:502});
+        }
+      }
+
+      if (url.pathname === "/api/admin/import-research" && request.method === "POST") {
+        try {
+          const body = await request.json();
+          const year = Number(body.year);
+          const endYear = Number(body.endYear || year);
+          const mode = String(body.mode || "national").toLowerCase();
+          const country = String(body.country || "").trim();
+          const continent = String(body.continent || "").trim();
+          const tracks = Array.isArray(body.tracks) ? body.tracks.slice(0, 10) : [];
+          if (!Number.isInteger(year) || !Number.isInteger(endYear) || year < 1970 ||
+              endYear < year || endYear > 2027 ||
+              !["national","continental","world"].includes(mode) ||
+              (mode === "national" && !country) || (mode === "continental" && !continent) ||
+              !tracks.length) {
+            return Response.json({status:"error",message:"Decennio, area o lista di brani non validi."},{status:400});
+          }
+
+          const statements = [];
+          const skipped = [];
+          for (const track of tracks) {
+            const title = String(track.title || "").trim();
+            const artist = String(track.artist || "").trim();
+            const releaseYear = Number(track.releaseYear);
+            const videoId = extractYouTubeId(track.youtubeUrl || track.videoUrl || "");
+            const sources = Array.isArray(track.sources) ? track.sources.slice(0, 3) : [];
+            if (!title || !artist || !Number.isInteger(releaseYear) || releaseYear < year ||
+                releaseYear > endYear || !videoId || !sources.length) {
+              skipped.push(title || "Brano senza titolo: dati o fonti insufficienti");
+              continue;
+            }
+
+            const evidence = [];
+            for (const source of sources) {
+              try {
+                const sourceUrl = new URL(String(source.url || ""));
+                if (!["http:","https:"].includes(sourceUrl.protocol) ||
+                    sourceUrl.hostname === "youtube.com" || sourceUrl.hostname.endsWith(".youtube.com") ||
+                    sourceUrl.hostname === "youtu.be" || sourceUrl.hostname.endsWith(".youtu.be")) continue;
+                evidence.push({
+                  title: String(source.title || "Fonte indipendente").slice(0,180),
+                  url: sourceUrl.href,
+                  evidence: String(source.evidence || "").slice(0,500)
+                });
+              } catch (_) {}
+            }
+            if (!evidence.length) {
+              skipped.push(title + ": manca una fonte web indipendente valida");
+              continue;
+            }
+
+            const oembedUrl = new URL("https://www.youtube.com/oembed");
+            oembedUrl.searchParams.set("url", "https://www.youtube.com/watch?v=" + videoId);
+            oembedUrl.searchParams.set("format", "json");
+            const oembedResponse = await fetch(oembedUrl, {headers:{"Accept":"application/json"}});
+            if (!oembedResponse.ok) {
+              skipped.push(title + ": video YouTube non verificabile o non disponibile");
+              continue;
+            }
+            const oembed = await oembedResponse.json();
+            const normalize = value => cleanText(String(value || "")).replace(/[^a-z0-9]+/g," ").trim();
+            const normalizedTitle = normalize(title);
+            const youtubeTitle = normalize(oembed.title || "");
+            if (normalizedTitle.length < 4 || !youtubeTitle.includes(normalizedTitle)) {
+              skipped.push(title + ": il titolo YouTube non corrisponde al brano dichiarato");
+              continue;
+            }
+
+            const description = [
+              "Original release: " + releaseYear,
+              "[TYR_TEMP]",
+              "Research evidence:",
+              ...evidence.map(item => item.title + " — " + item.url + (item.evidence ? " — " + item.evidence : ""))
+            ].join("\n");
+            statements.push(env.DB.prepare(`
+              INSERT OR IGNORE INTO review_candidates
+                (video_id,title,artist,channel,year,mode,country,continent,video_url,description,thumbnail,score,duration_seconds,published_at)
+              VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+            `).bind(
+              videoId, title, artist, oembed.author_name || "", releaseYear, mode,
+              mode === "national" ? country : null,
+              mode === "continental" ? continent : null,
+              "https://www.youtube.com/watch?v=" + videoId, description,
+              oembed.thumbnail_url || null, null, null, null
+            ));
+          }
+          let inserted = 0;
+          if (statements.length) {
+            const results = await env.DB.batch(statements);
+            inserted = results.reduce((sum,result)=>sum+(result.meta?.changes||0),0);
+          }
+          return Response.json({
+            status:"success",year,endYear,mode,country:country||null,continent:continent||null,
+            received:tracks.length,validated:statements.length,imported:inserted,
+            duplicates:statements.length-inserted,skipped,
+            message: inserted + " brani inseriti in revisione. Nessun brano è stato approvato automaticamente."
+          });
+        } catch (error) {
+          return Response.json({status:"error",message:error.message || "Importazione della ricerca indipendente non riuscita."},{status:502});
         }
       }
 
