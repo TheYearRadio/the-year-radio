@@ -1,84 +1,64 @@
 <!doctype html>
 <html lang="it">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <title>THE YEAR RADIO — Admin</title>
 <style>
 :root{color-scheme:dark;--bg:#171914;--panel:#22271f;--line:#414936;--text:#eeeede;--muted:#a9ad9c;--accent:#c5c98a;--danger:#d18d7c}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,sans-serif}main{width:min(940px,calc(100% - 32px));margin:42px auto}
-h1{font-size:clamp(26px,5vw,38px);letter-spacing:.08em;margin:0 0 8px}p{color:var(--muted)}
-.panel,.track{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px;margin:18px 0}
-label{display:block;color:var(--muted);margin:10px 0 6px}input,select{width:100%;padding:11px;border:1px solid var(--line);border-radius:8px;background:#11140f;color:var(--text);font:inherit}
-button{border:1px solid var(--line);border-radius:8px;padding:10px 15px;background:var(--accent);color:#171914;font:inherit;font-weight:650;cursor:pointer}
-button.secondary{background:transparent;color:var(--text)}button.reject{background:transparent;color:var(--danger);border-color:var(--danger)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,sans-serif}
+main{width:min(900px,calc(100% - 32px));margin:42px auto}h1{font-size:clamp(26px,5vw,38px);letter-spacing:.08em;margin:0 0 8px}
+p{color:var(--muted)}.panel,.track{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px;margin:18px 0}
+label{display:block;color:var(--muted);margin:10px 0 6px}input,select,textarea{width:100%;padding:11px;border:1px solid var(--line);border-radius:8px;background:#11140f;color:var(--text);font:inherit}
+textarea{resize:vertical}button{border:1px solid var(--line);border-radius:8px;padding:10px 15px;background:var(--accent);color:#171914;font:inherit;font-weight:650;cursor:pointer}
+button.secondary{background:transparent;color:var(--text)}button.danger{background:transparent;color:var(--danger);border-color:var(--danger)}
+button:disabled{opacity:.55;cursor:wait}.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
 .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}.meta{font-size:13px;color:var(--muted)}
-.track h2{font-size:19px;margin:0 0 4px}.track a{color:var(--accent);overflow-wrap:anywhere}
-#status{min-height:24px;color:var(--accent)}#queue{margin-top:28px}.hidden{display:none!important}
-.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
-.track img{width:160px;max-width:100%;height:auto;border-radius:7px;float:right;margin:0 0 12px 16px}
+#status{min-height:24px;color:var(--accent)}.track h2{font-size:18px;margin:0 0 4px}.track a{color:var(--accent);overflow-wrap:anywhere}
+.track img{width:120px;max-width:35%;height:auto;border-radius:7px;float:right;margin:0 0 10px 14px}
+.group-title{margin:30px 0 8px;font-size:18px;color:var(--accent)}.empty{padding:20px;color:var(--muted);border:1px dashed var(--line);border-radius:10px}
 </style></head>
 <body><main>
-<h1>THE YEAR RADIO</h1><p>Area amministrativa · Ricerca e revisione dei candidati</p>
+<h1>THE YEAR RADIO</h1><p>Admin · Libreria musicale manuale</p>
 <section class="panel" id="login">
-<label for="token">Chiave amministratore</label><input id="token" type="password" autocomplete="current-password" placeholder="Inserisci ADMIN_TOKEN">
+<label for="token">Chiave amministratore</label><input id="token" type="password" autocomplete="current-password" placeholder="ADMIN_TOKEN">
 <div class="actions"><button id="connect">Accedi</button></div>
-<p class="meta">La chiave resta in memoria in questa scheda e non viene salvata nel repository.</p>
+<p class="meta">La chiave resta in memoria in questa scheda.</p>
 </section>
-<div id="status" role="status"></div>
-<section id="queue" class="hidden">
+<div id="status" role="status" aria-live="polite"></div>
+<div id="workspace" hidden>
 <section class="panel">
-<h2>Cerca candidati YouTube</h2>
-<p class="meta">Inserisci anno e paese. Il sistema cerca playlist già pubblicate su YouTube con più ricerche mirate, entra nelle playlist trovate e raccoglie automaticamente gli URL dei video. Tutti i video disponibili vengono messi in attesa di revisione, senza approvazione automatica.</p>
+<h2>Aggiungi brani</h2>
+<p class="meta">Ogni video deve avere un decennio e un paese. I brani vengono aggiunti direttamente alla libreria, senza revisione.</p>
+<label for="urls">URL YouTube · uno per riga</label>
+<textarea id="urls" rows="6" placeholder="https://www.youtube.com/watch?v=XXXXXXXXXXX&#10;https://youtu.be/YYYYYYYYYYY"></textarea>
 <div class="fields">
- <div><label for="year">Anno musicale</label><input id="year" type="number" min="1970" max="2027" value="1970"></div>
- <div><label for="country">Paese</label><input id="country" type="text" value="Italy" placeholder="Es. Italy, Brazil, Japan"></div>
+ <div><label for="decade">Decennio</label><select id="decade" required>
+  <option value="">Seleziona il decennio</option>
+  <option value="1970-1979">1970–1979</option><option value="1980-1989">1980–1989</option>
+  <option value="1990-1999">1990–1999</option><option value="2000-2009">2000–2009</option>
+  <option value="2010-2019">2010–2019</option><option value="2020-2027">2020–2027</option>
+ </select></div>
+ <div><label for="country">Paese di origine</label><input id="country" list="country-list" required autocomplete="off" placeholder="Seleziona o scrivi il paese"><datalist id="country-list"><option value="Afghanistan"></option><option value="Albania"></option><option value="Algeria"></option><option value="Andorra"></option><option value="Angola"></option><option value="Antigua and Barbuda"></option><option value="Argentina"></option><option value="Armenia"></option><option value="Australia"></option><option value="Austria"></option><option value="Azerbaijan"></option><option value="Bahamas"></option><option value="Bahrain"></option><option value="Bangladesh"></option><option value="Barbados"></option><option value="Belarus"></option><option value="Belgium"></option><option value="Belize"></option><option value="Benin"></option><option value="Bhutan"></option><option value="Bolivia"></option><option value="Bosnia and Herzegovina"></option><option value="Botswana"></option><option value="Brazil"></option><option value="Brunei"></option><option value="Bulgaria"></option><option value="Burkina Faso"></option><option value="Burundi"></option><option value="Cabo Verde"></option><option value="Cambodia"></option><option value="Cameroon"></option><option value="Canada"></option><option value="Central African Republic"></option><option value="Chad"></option><option value="Chile"></option><option value="China"></option><option value="Colombia"></option><option value="Comoros"></option><option value="Costa Rica"></option><option value="Croatia"></option><option value="Cuba"></option><option value="Cyprus"></option><option value="Czechia"></option><option value="Democratic Republic of the Congo"></option><option value="Denmark"></option><option value="Djibouti"></option><option value="Dominica"></option><option value="Dominican Republic"></option><option value="Ecuador"></option><option value="Egypt"></option><option value="El Salvador"></option><option value="Equatorial Guinea"></option><option value="Eritrea"></option><option value="Estonia"></option><option value="Eswatini"></option><option value="Ethiopia"></option><option value="Fiji"></option><option value="Finland"></option><option value="France"></option><option value="Gabon"></option><option value="Gambia"></option><option value="Georgia"></option><option value="Germany"></option><option value="Ghana"></option><option value="Greece"></option><option value="Grenada"></option><option value="Guatemala"></option><option value="Guinea"></option><option value="Guinea-Bissau"></option><option value="Guyana"></option><option value="Haiti"></option><option value="Honduras"></option><option value="Hungary"></option><option value="Iceland"></option><option value="India"></option><option value="Indonesia"></option><option value="Iran"></option><option value="Iraq"></option><option value="Ireland"></option><option value="Israel"></option><option value="Italy"></option><option value="Ivory Coast"></option><option value="Jamaica"></option><option value="Japan"></option><option value="Jordan"></option><option value="Kazakhstan"></option><option value="Kenya"></option><option value="Kiribati"></option><option value="Kosovo"></option><option value="Kuwait"></option><option value="Kyrgyzstan"></option><option value="Laos"></option><option value="Latvia"></option><option value="Lebanon"></option><option value="Lesotho"></option><option value="Liberia"></option><option value="Libya"></option><option value="Liechtenstein"></option><option value="Lithuania"></option><option value="Luxembourg"></option><option value="Madagascar"></option><option value="Malawi"></option><option value="Malaysia"></option><option value="Maldives"></option><option value="Mali"></option><option value="Malta"></option><option value="Marshall Islands"></option><option value="Mauritania"></option><option value="Mauritius"></option><option value="Mexico"></option><option value="Micronesia"></option><option value="Moldova"></option><option value="Monaco"></option><option value="Mongolia"></option><option value="Montenegro"></option><option value="Morocco"></option><option value="Mozambique"></option><option value="Myanmar"></option><option value="Namibia"></option><option value="Nauru"></option><option value="Nepal"></option><option value="Netherlands"></option><option value="New Zealand"></option><option value="Nicaragua"></option><option value="Niger"></option><option value="Nigeria"></option><option value="North Korea"></option><option value="North Macedonia"></option><option value="Norway"></option><option value="Oman"></option><option value="Pakistan"></option><option value="Palau"></option><option value="Palestine"></option><option value="Panama"></option><option value="Papua New Guinea"></option><option value="Paraguay"></option><option value="Peru"></option><option value="Philippines"></option><option value="Poland"></option><option value="Portugal"></option><option value="Qatar"></option><option value="Republic of the Congo"></option><option value="Romania"></option><option value="Russia"></option><option value="Rwanda"></option><option value="Saint Kitts and Nevis"></option><option value="Saint Lucia"></option><option value="Saint Vincent and the Grenadines"></option><option value="Samoa"></option><option value="San Marino"></option><option value="Sao Tome and Principe"></option><option value="Saudi Arabia"></option><option value="Senegal"></option><option value="Serbia"></option><option value="Seychelles"></option><option value="Sierra Leone"></option><option value="Singapore"></option><option value="Slovakia"></option><option value="Slovenia"></option><option value="Solomon Islands"></option><option value="Somalia"></option><option value="South Africa"></option><option value="South Korea"></option><option value="South Sudan"></option><option value="Spain"></option><option value="Sri Lanka"></option><option value="Sudan"></option><option value="Suriname"></option><option value="Sweden"></option><option value="Switzerland"></option><option value="Syria"></option><option value="Taiwan"></option><option value="Tajikistan"></option><option value="Tanzania"></option><option value="Thailand"></option><option value="Timor-Leste"></option><option value="Togo"></option><option value="Tonga"></option><option value="Trinidad and Tobago"></option><option value="Tunisia"></option><option value="Turkey"></option><option value="Turkmenistan"></option><option value="Tuvalu"></option><option value="Uganda"></option><option value="Ukraine"></option><option value="United Arab Emirates"></option><option value="United Kingdom"></option><option value="United States"></option><option value="Uruguay"></option><option value="Uzbekistan"></option><option value="Vanuatu"></option><option value="Vatican City"></option><option value="Venezuela"></option><option value="Vietnam"></option><option value="Yemen"></option><option value="Zambia"></option><option value="Zimbabwe"></option></datalist></div>
 </div>
-<div class="actions"><button id="discover-playlists">Cerca candidati YouTube</button></div>
-<p class="meta">La ricerca considera fino a 10 playlist pertinenti e scorre le pagine dei loro contenuti, fino a 500 video complessivi per ricerca. I duplicati già presenti non vengono reinseriti. Vengono esclusi solo video non disponibili, non incorporabili o fuori dalla durata prevista. Il sistema non può garantire da solo che ogni brano sia davvero dell'anno indicato: la verifica e l'approvazione restano tue.</p>
+<div class="actions"><button id="add">ADD TRACKS</button></div>
 </section>
 <section class="panel">
-<h2>Importa ricerca musicale indipendente</h2>
-<p class="meta">Incolla il JSON prodotto dal motore di ricerca esterno. Le fonti devono essere pagine web indipendenti da YouTube; YouTube viene controllato soltanto per confermare il video finale da riprodurre. I brani entrano in revisione, mai approvati automaticamente. I brani importati con questo metodo scadono dalla radio dopo 30 giorni.</p>
-<label for="research-json">Risultati della ricerca (JSON)</label>
-<textarea id="research-json" rows="10" placeholder='{"year":1980,"endYear":1989,"mode":"national","country":"Italy","tracks":[{"title":"Titolo del brano","artist":"Artista","releaseYear":1982,"youtubeUrl":"https://www.youtube.com/watch?v=XXXXXXXXXXX","sources":[{"title":"Fonte indipendente","url":"https://example.org/song","evidence":"Prova della data di pubblicazione"}]}]}' style="width:100%;padding:12px;border:1px solid var(--line);border-radius:8px;background:#11140f;color:var(--text);font:inherit;resize:vertical"></textarea>
-<div class="actions"><button id="import-research">Importa in revisione</button></div>
-</section>
-<section class="panel">
-<h2>Importa i tuoi video YouTube</h2>
-<p class="meta">Incolla gli URL dei video, uno per riga. Puoi inserirne fino a 100 alla volta. I video vengono recuperati da YouTube e aggiunti alla coda “In attesa”: non entrano direttamente in radio.</p>
-<label for="manual-urls">URL YouTube</label>
-<textarea id="manual-urls" rows="7" placeholder="https://www.youtube.com/watch?v=XXXXXXXXXXX&#10;https://youtu.be/YYYYYYYYYYY" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:8px;background:#11140f;color:var(--text);font:inherit;resize:vertical"></textarea>
-<div class="actions"><button id="import-urls">Importa in attesa</button><button id="import-approve">Importa e approva</button></div>
-</section>
-<section class="panel" id="archive-panel">
-<h2>Playlist archivio radio</h2>
-<p class="meta">Vista privata e di sola lettura: mostra tutti i brani approvati che possono essere selezionati dalla radio per l'anno e l'area scelti. La radio pubblica ne seleziona fino a 10 per sessione.</p>
+<h2>Libreria</h2>
 <div class="fields">
- <div><label for="archive-year">Anno</label><input id="archive-year" type="number" min="1970" max="2027" value="1970"></div>
- <div><label for="archive-mode">Modalità radio</label><select id="archive-mode"><option value="national" selected>National Radio</option><option value="continental">Continental Radio</option><option value="world">World Radio</option></select></div>
- <div id="archive-country-wrap"><label for="archive-country">Paese</label><input id="archive-country" type="text" value="Italy" placeholder="Es. Italy, Brazil, Japan"></div>
- <div id="archive-continent-wrap" class="hidden"><label for="archive-continent">Continente</label><input id="archive-continent" type="text" placeholder="Es. Europe, Africa"></div>
+ <div><label for="filter-decade">Filtra per decennio</label><select id="filter-decade">
+  <option value="">Tutti i decenni</option><option value="1970-1979">1970–1979</option><option value="1980-1989">1980–1989</option>
+  <option value="1990-1999">1990–1999</option><option value="2000-2009">2000–2009</option><option value="2010-2019">2010–2019</option><option value="2020-2027">2020–2027</option>
+ </select></div>
+ <div><label for="filter-country">Filtra per paese</label><input id="filter-country" list="country-list" placeholder="Tutti i paesi"></div>
 </div>
-<div class="actions"><button id="load-archive" type="button">Mostra playlist approvata</button></div>
-<div class="panel" style="margin-top:14px">
- <h3>Destinazione dei brani selezionati</h3>
- <div class="fields">
-  <div><label for="move-year">Nuovo anno</label><input id="move-year" type="number" min="1970" max="2027" value="1970"></div>
-  <div><label for="move-mode">Nuova modalità</label><select id="move-mode"><option value="national">National Radio</option><option value="continental">Continental Radio</option><option value="world">World Radio</option></select></div>
-  <div id="move-country-wrap"><label for="move-country">Nuovo paese</label><input id="move-country" type="text" placeholder="Es. Italy, Brazil, Japan"></div>
-  <div id="move-continent-wrap" class="hidden"><label for="move-continent">Nuovo continente</label><input id="move-continent" type="text" placeholder="Es. Europe, Africa"></div>
- </div>
- <div class="actions"><button id="move-selected" type="button">Sposta selezionati</button><button id="delete-selected" class="reject" type="button">Elimina selezionati</button></div>
- <p class="meta">Puoi selezionare più brani. Lo spostamento cambia la loro destinazione senza creare duplicati. L'eliminazione rimuove definitivamente i brani dall'archivio approvato.</p>
-</div>
-<p id="archive-status" class="meta" aria-live="polite"></p>
-<div id="archive-tracks"></div>
+<div class="actions"><button id="refresh" class="secondary">Aggiorna libreria</button><button id="logout" class="secondary">Esci</button></div>
+<div id="library"></div>
 </section>
-<div class="actions"><label for="queue-filter">Visualizza</label><select id="queue-filter"><option value="pending">In attesa</option><option value="approved">Approvati · archivio radio</option><option value="rejected">Rifiutati</option></select><button id="refresh" class="secondary">Aggiorna</button><button id="logout" class="secondary">Esci</button></div>
-<div id="tracks"></div>
-</section></main>
+</div>
+</main>
 <script>
-(() => {
+(()=>{
 let adminToken="";
 const $=id=>document.getElementById(id);
 const status=message=>{$("status").textContent=message;};
@@ -86,166 +66,59 @@ async function api(path,options={}){
  const response=await fetch(path,{...options,headers:{"Authorization":"Bearer "+adminToken,"Content-Type":"application/json",...(options.headers||{})}});
  const data=await response.json();if(!response.ok)throw new Error(data.message||"Errore durante la richiesta.");return data;
 }
-function render(tracks){
- $("tracks").replaceChildren();
- if(!tracks.length){const empty=document.createElement("p");empty.textContent="Nessun candidato in attesa di revisione."; $("tracks").append(empty);return;}
- for(const track of tracks){
-  const card=document.createElement("article");card.className="track";
-  if(track.thumbnail&&track.thumbnail.startsWith("https://")){const img=document.createElement("img");img.src=track.thumbnail;img.alt="";img.loading="lazy";card.append(img);}
-  const title=document.createElement("h2");title.textContent=track.title||"Titolo non disponibile";
-  const channel=document.createElement("p");channel.textContent="Artista: "+(track.artist||track.channel||"non indicato")+(track.channel&&track.artist?" · Canale YouTube: "+track.channel:"");
-  const meta=document.createElement("p");meta.className="meta";
-  meta.textContent=[track.year,track.country||track.continent,track.mode,"Punteggio: "+track.score,"Durata: "+Math.floor((track.duration_seconds||0)/60)+" min","Verifica storica: "+(track.verification_status||"pending")].filter(Boolean).join(" · ");
-  card.append(title,channel,meta);
-  if(track.description){const desc=document.createElement("p");desc.textContent=track.description.slice(0,420)+(track.description.length>420?"…":"");card.append(desc);}
-  if(track.video_url){const link=document.createElement("a");link.href=track.video_url;link.target="_blank";link.rel="noopener noreferrer";link.textContent="Apri video su YouTube";card.append(link);}
-  const actions=document.createElement("div");actions.className="actions";
-  const approve=document.createElement("button");approve.textContent="Approva";approve.addEventListener("click",()=>decide(track.id,"approve"));
-  const reject=document.createElement("button");reject.textContent="Rifiuta";reject.className="reject";reject.addEventListener("click",()=>decide(track.id,"reject"));
-  actions.append(approve,reject);card.append(actions);$("tracks").append(card);
- }
+function trackCard(track){
+ const card=document.createElement("article");card.className="track";
+ if(track.thumbnail&&track.thumbnail.startsWith("https://")){const img=document.createElement("img");img.src=track.thumbnail;img.alt="";img.loading="lazy";card.append(img);}
+ const title=document.createElement("h2");title.textContent=track.title||"Titolo non disponibile";
+ const meta=document.createElement("p");meta.className="meta";meta.textContent=[track.decade_start+"–"+track.decade_end,track.country,track.continent,track.channel].filter(Boolean).join(" · ");
+ const link=document.createElement("a");link.href=track.video_url;link.target="_blank";link.rel="noopener noreferrer";link.textContent="Apri su YouTube";
+ const actions=document.createElement("div");actions.className="actions";
+ const remove=document.createElement("button");remove.className="danger";remove.textContent="Elimina";remove.addEventListener("click",()=>removeTrack(track.id));
+ actions.append(remove);card.append(title,meta,link,actions);return card;
 }
-async function load(){
- const filter=$("queue-filter").value;status("Caricamento archivio…");
+async function loadLibrary(){
+ const params=new URLSearchParams();
+ if($("filter-decade").value)params.set("decade",$("filter-decade").value);
+ if($("filter-country").value.trim())params.set("country",$("filter-country").value.trim());
+ const target=$("library");target.replaceChildren();status("Caricamento libreria…");
  try{
-  const data=await api("/api/admin/tracks?status="+encodeURIComponent(filter));render(data.tracks||[]);
-  $("queue").classList.remove("hidden");$("login").classList.add("hidden");
-  const labels={pending:"in attesa",approved:"approvati nell'archivio radio",rejected:"rifiutati"};
-  status((data.tracks||[]).length+" candidati "+labels[filter]+".");
+  const data=await api("/api/admin/manual-tracks?"+params.toString());
+  const tracks=data.tracks||[];
+  if(!tracks.length){const empty=document.createElement("div");empty.className="empty";empty.textContent="Nessun brano in questa selezione.";target.append(empty);}
+  let previous="";
+  for(const track of tracks){
+   const group=track.decade_start+"–"+track.decade_end+" · "+track.country;
+   if(group!==previous){const heading=document.createElement("h3");heading.className="group-title";heading.textContent=group;target.append(heading);previous=group;}
+   target.append(trackCard(track));
+  }
+  status(tracks.length+" brani nella libreria.");
  }catch(error){status(error.message);}
 }
-async function decide(id,decision){
- const label=decision==="approve"?"approvare":"rifiutare";
- // Azione immediata: nessun popup di conferma del browser.
- try{await api("/api/admin/tracks",{method:"POST",body:JSON.stringify({id,decision})});status(decision==="approve"?"Candidato approvato editorialmente: sarà disponibile nella radio per anno e area corrispondenti.":"Candidato rifiutato.");await load();}
+async function removeTrack(id){
+ if(!confirm("Eliminare questo brano dalla libreria?"))return;
+ try{await api("/api/admin/manual-tracks",{method:"DELETE",body:JSON.stringify({id})});await loadLibrary();}
  catch(error){status(error.message);}
 }
-$("connect").addEventListener("click",async()=>{adminToken=$("token").value.trim();if(!adminToken){status("Inserisci la chiave amministratore.");return;}await load();});
-async function importManualUrls(approve){
- const mode="national",year=Number($("year").value);
- const urls=$("manual-urls").value.split(/\r?\n/).map(value=>value.trim()).filter(Boolean);
+$("connect").addEventListener("click",async()=>{
+ adminToken=$("token").value.trim();if(!adminToken){status("Inserisci la chiave amministratore.");return;}
+ try{await api("/api/admin/manual-tracks");$("login").hidden=true;$("workspace").hidden=false;await loadLibrary();}
+ catch(error){status(error.message);}
+});
+$("add").addEventListener("click",async()=>{
+ const urls=$("urls").value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+ const decade=$("decade").value,country=$("country").value.trim();
  if(!urls.length){status("Incolla almeno un URL YouTube.");return;}
- const payload={year,mode,country:$("country").value.trim(),continent:"",urls,approve};
- const button=$(approve?"import-approve":"import-urls");
- button.disabled=true;status(approve?"Importazione e approvazione in corso…":"Importazione dei video da YouTube…");
+ if(!decade||!country){status("Decennio e paese sono obbligatori.");return;}
+ const button=$("add");button.disabled=true;status("Controllo e aggiunta dei video…");
  try{
-  const result=await api("/api/admin/import",{method:"POST",body:JSON.stringify(payload)});
-  status(result.message+" ID validi: "+result.valid+". Saltati o non disponibili: "+result.skipped+".");
-  $("manual-urls").value="";
-  $("queue-filter").value=approve?"approved":"pending";
-  await load();
- }catch(error){status(error.message);}
- finally{button.disabled=false;}
-}
-$("import-research").addEventListener("click",async()=>{
- const button=$("import-research");
- let payload;
- try{payload=JSON.parse($("research-json").value);}
- catch(_){status("Il contenuto non è un JSON valido.");return;}
- button.disabled=true;status("Controllo fonti indipendenti e link YouTube…");
- try{
-  const result=await api("/api/admin/import-research",{method:"POST",body:JSON.stringify(payload)});
-  status(result.message+" Duplicati: "+result.duplicates+". Da correggere o verificare: "+(result.skipped||[]).join(" · "));
-  $("research-json").value="";
-  $("queue-filter").value="pending";await load();
+  const result=await api("/api/admin/manual-tracks",{method:"POST",body:JSON.stringify({urls,decade,country})});
+  $("urls").value="";status(result.message);await loadLibrary();
  }catch(error){status(error.message);}
  finally{button.disabled=false;}
 });
-$("import-urls").addEventListener("click",()=>importManualUrls(false));
-$("import-approve").addEventListener("click",()=>importManualUrls(true));
-$("discover-playlists").addEventListener("click",async()=>{
- const year=Number($("year").value);
- const country=$("country").value.trim();
- const payload={year,mode:"national",country};
- if(!Number.isInteger(year)||year<1970||year>2027||!country){status("Inserisci un anno valido e un paese.");return;}
- $("discover-playlists").disabled=true;status("Cerco playlist per "+year+" · "+country+" e raccolgo i video contenuti…");
- try{
-  const result=await api("/api/admin/import-playlists",{method:"POST",body:JSON.stringify(payload)});
-  status(result.message+" Playlist esaminate: "+result.playlists_found+". Pagine lette: "+result.playlist_pages+". Video raccolti: "+result.videos_collected+". Nuovi candidati: "+result.imported+". Duplicati: "+result.duplicates+". Non disponibili/esclusi: "+result.unavailable+".");
-  $("queue-filter").value="pending";await load();
- }catch(error){status(error.message);}
- finally{$("discover-playlists").disabled=false;}
-});
-$("refresh").addEventListener("click",load);
-$("queue-filter").addEventListener("change",load);
-
-function updateArchiveFields(){
- const mode=$("archive-mode").value;
- $("archive-country-wrap").classList.toggle("hidden",mode!=="national");
- $("archive-continent-wrap").classList.toggle("hidden",mode!=="continental");
-}
-$("archive-mode").addEventListener("change",updateArchiveFields);
-$("load-archive").addEventListener("click",loadApprovedPlaylist);
-async function loadApprovedPlaylist(){
- const year=Number($("archive-year").value),mode=$("archive-mode").value;
- const country=$("archive-country").value.trim(),continent=$("archive-continent").value.trim();
- const target=$("archive-tracks");target.replaceChildren();
- if(!Number.isInteger(year)||year<1970||year>2027){$("archive-status").textContent="Inserisci un anno valido.";return;}
- if(mode==="national"&&!country){$("archive-status").textContent="Inserisci il paese.";return;}
- if(mode==="continental"&&!continent){$("archive-status").textContent="Inserisci il continente.";return;}
- const params=new URLSearchParams({status:"approved",year:String(year),mode});
- if(country&&mode==="national")params.set("country",country);
- if(continent&&mode==="continental")params.set("continent",continent);
- $("load-archive").disabled=true;$("archive-status").textContent="Caricamento playlist approvata…";
- try{
-  const data=await api("/api/admin/tracks?"+params.toString()),tracks=data.tracks||[];
-  $("archive-status").textContent=tracks.length+" brani approvati · "+year+" · "+(mode==="national"?country:mode==="continental"?continent:"World Radio")+(data.truncated?" · visualizzati i primi 1000":"");
-  if(!tracks.length){const empty=document.createElement("p");empty.className="meta";empty.textContent="Nessun brano approvato per questa selezione.";target.append(empty);return;}
-  tracks.forEach((track,index)=>{
-   const card=document.createElement("article");card.className="track";
-   const pick=document.createElement("input");pick.type="checkbox";pick.className="archive-pick";pick.value=String(track.id);pick.setAttribute("aria-label","Seleziona "+(track.title||"brano"));pick.style.width="auto";pick.style.marginRight="10px";
-   const title=document.createElement("h2");title.append(pick);
-   const number=document.createElement("span");number.className="meta";number.textContent=String(index+1).padStart(2,"0")+" · ";
-   title.append(number,document.createTextNode(track.title||"Titolo non disponibile"));
-   const meta=document.createElement("p");meta.className="meta";meta.textContent=[track.channel||track.artist||"Canale non indicato",track.year,track.country||track.continent||"World","Verifica: "+(track.verification_status||"pending")].filter(Boolean).join(" · ");
-   card.append(title,meta);
-   if(track.thumbnail&&track.thumbnail.startsWith("https://")){const img=document.createElement("img");img.src=track.thumbnail;img.alt="";img.loading="lazy";card.append(img);}
-   if(track.video_url){const link=document.createElement("a");link.href=track.video_url;link.target="_blank";link.rel="noopener noreferrer";link.textContent="Apri video su YouTube";card.append(link);}
-   target.append(card);
-  });
- }catch(error){$("archive-status").textContent=error.message;}
- finally{$("load-archive").disabled=false;}
-}
-function updateMoveFields(){
- const mode=$("move-mode").value;
- $("move-country-wrap").classList.toggle("hidden",mode!=="national");
- $("move-continent-wrap").classList.toggle("hidden",mode!=="continental");
-}
-$("move-mode").addEventListener("change",updateMoveFields);
-function selectedArchiveIds(){
- return [...document.querySelectorAll(".archive-pick:checked")].map(input=>Number(input.value));
-}
-$("move-selected").addEventListener("click",async()=>{
- const ids=selectedArchiveIds(),year=Number($("move-year").value),mode=$("move-mode").value;
- const country=$("move-country").value.trim(),continent=$("move-continent").value.trim();
- if(!ids.length){$("archive-status").textContent="Seleziona almeno un brano.";return;}
- if(!Number.isInteger(year)||year<1970||year>2027||(mode==="national"&&!country)||(mode==="continental"&&!continent)){
-  $("archive-status").textContent="Completa i dati della nuova destinazione.";return;
- }
- if(!confirm("Spostare "+ids.length+" brani nella nuova destinazione?"))return;
- $("move-selected").disabled=true;
- try{
-  const result=await api("/api/admin/tracks",{method:"POST",body:JSON.stringify({action:"move",ids,year,mode,country,continent})});
-  $("archive-status").textContent=result.changed+" brani spostati correttamente.";
-  await loadApprovedPlaylist();
- }catch(error){$("archive-status").textContent=error.message;}
- finally{$("move-selected").disabled=false;}
-});
-$("delete-selected").addEventListener("click",async()=>{
- const ids=selectedArchiveIds();
- if(!ids.length){$("archive-status").textContent="Seleziona almeno un brano.";return;}
- if(!confirm("Eliminare definitivamente "+ids.length+" brani dall'archivio approvato?"))return;
- $("delete-selected").disabled=true;
- try{
-  const result=await api("/api/admin/tracks",{method:"POST",body:JSON.stringify({action:"delete",ids})});
-  $("archive-status").textContent=result.changed+" brani eliminati dall'archivio approvato.";
-  await loadApprovedPlaylist();
- }catch(error){$("archive-status").textContent=error.message;}
- finally{$("delete-selected").disabled=false;}
-});
-updateArchiveFields();updateMoveFields();
-
-$("logout").addEventListener("click",()=>{adminToken="";$("token").value="";$("queue").classList.add("hidden");$("login").classList.remove("hidden");status("Sessione terminata.");});
-
+$("refresh").addEventListener("click",loadLibrary);
+$("filter-decade").addEventListener("change",loadLibrary);
+$("filter-country").addEventListener("change",loadLibrary);
+$("logout").addEventListener("click",()=>{adminToken="";$("token").value="";$("workspace").hidden=true;$("login").hidden=false;status("Sessione terminata.");});
 })();
 </script></body></html>
