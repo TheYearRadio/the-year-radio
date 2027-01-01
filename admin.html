@@ -27,12 +27,14 @@ button.secondary{background:transparent;color:var(--text)}button.reject{backgrou
 <div id="status" role="status"></div>
 <section id="queue" class="hidden">
 <section class="panel">
-<h2>Raccogli video dalle playlist YouTube</h2>
-<p class="meta">Cerca playlist con parole chiave, estrai i video contenuti e aggiungili alla revisione. Nessun filtro di pertinenza automatica: sarai tu a valutare i singoli brani.</p>
-<label for="playlist-query">Cosa cercare su YouTube</label>
-<input id="playlist-query" value="playlist canzoni anni 1970 Italia" placeholder="Es. playlist canzoni anni 1970 Italia">
-<div class="actions"><button id="discover-playlists">Cerca playlist e importa i video</button></div>
-<p class="meta">Per ogni ricerca vengono considerate fino a 5 playlist e raccolti fino a 100 video per playlist. I video duplicati già presenti non vengono reinseriti. I video troppo brevi, troppo lunghi o non incorporabili vengono esclusi.</p>
+<h2>Cerca candidati YouTube</h2>
+<p class="meta">Inserisci anno e paese. Il sistema cerca playlist già pubblicate su YouTube con più ricerche mirate, entra nelle playlist trovate e raccoglie automaticamente gli URL dei video. Tutti i video disponibili vengono messi in attesa di revisione, senza approvazione automatica.</p>
+<div class="fields">
+ <div><label for="year">Anno musicale</label><input id="year" type="number" min="1970" max="2027" value="1970"></div>
+ <div><label for="country">Paese</label><input id="country" type="text" value="Italy" placeholder="Es. Italy, Brazil, Japan"></div>
+</div>
+<div class="actions"><button id="discover-playlists">Cerca candidati YouTube</button></div>
+<p class="meta">La ricerca considera fino a 10 playlist pertinenti e scorre le pagine dei loro contenuti, fino a 500 video complessivi per ricerca. I duplicati già presenti non vengono reinseriti. Vengono esclusi solo video non disponibili, non incorporabili o fuori dalla durata prevista. Il sistema non può garantire da solo che ogni brano sia davvero dell'anno indicato: la verifica e l'approvazione restano tue.</p>
 </section>
 <section class="panel">
 <h2>Importa i tuoi video YouTube</h2>
@@ -135,18 +137,18 @@ $("discover-playlists").addEventListener("click",async()=>{
  const query=$("playlist-query").value.trim();
  const payload={year,mode,country:mode==="national"?$("country").value.trim():"",continent:mode==="continental"?$("continent").value:"",query};
  if(!query){status("Scrivi cosa cercare su YouTube.");return;}
- $("discover-playlists").disabled=true;status("Ricerca playlist e raccolta video in corso…");
+ $("discover-playlists").disabled=true;status("Cerco playlist per "+year+" · "+country+" e raccolgo i video contenuti…");
  try{
   const result=await api("/api/admin/import-playlists",{method:"POST",body:JSON.stringify(payload)});
-  status(result.message+" Playlist trovate: "+result.playlists_found+". Video raccolti: "+result.videos_collected+". Non disponibili o esclusi: "+result.unavailable+".");
+  status(result.message+" Playlist esaminate: "+result.playlists_found+". Pagine lette: "+result.playlist_pages+". Video raccolti: "+result.videos_collected+". Nuovi candidati: "+result.imported+". Duplicati: "+result.duplicates+". Non disponibili/esclusi: "+result.unavailable+".");
   $("queue-filter").value="pending";await load();
  }catch(error){status(error.message);}
  finally{$("discover-playlists").disabled=false;}
 });
 $("refresh").addEventListener("click",load);
 $("queue-filter").addEventListener("change",load);
-$("mode").addEventListener("change",updateMode);
+
 $("logout").addEventListener("click",()=>{adminToken="";$("token").value="";$("queue").classList.add("hidden");$("login").classList.remove("hidden");status("Sessione terminata.");});
-updateMode();
+
 })();
 </script></body></html>
