@@ -146,7 +146,7 @@ def google_search(query, limit=8):
     """Public Google Search HTML; no Google API or YouTube Data API."""
     response = requests.get(
         "https://www.google.com/search",
-        params={"q": query, "num": limit},
+        params={"q": query, "num": limit, "gbv": "1"},
         headers={
             "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/131.0 Safari/537.36",
             "Accept-Language": "en-US,en;q=0.9",
@@ -285,28 +285,15 @@ def find_youtube_video(title, artist):
 
 
 def build_research(country, start_year, end_year, model, progress):
-    queries = [
-        f'{country} music artists songs singles {start_year} {end_year} original release',
-        f'songs from {country} {start_year}-{end_year} artists discography release dates',
-        f'{country} popular music history {start_year} {end_year} singles',
-    ]
-    web_results = []
-    seen = set()
-    for query in queries:
-        for item in google_search(query, limit=8):
-            host = urlparse(item["url"]).netloc.lower()
-            if "youtube.com" in host or "youtu.be" in host:
-                continue
-            if item["url"] not in seen:
-                seen.add(item["url"])
-                web_results.append(item)
-        time.sleep(0.8)
+    # Discovery uses the public web search parser that was already used by the prototype.
+    # Google is reserved for the independent verification stage for each proposed track.
+    web_results, queries = search_web(country, start_year, end_year)
     if not web_results:
         raise RuntimeError(
-            "Google non ha restituito risultati leggibili. Potrebbe aver limitato temporaneamente "
-            "la ricerca automatizzata: riprova più tardi."
+            "La ricerca web iniziale non ha restituito risultati leggibili. "
+            "Il motore non può proporre brani senza fonti: riprova più tardi."
         )
-    progress.info(f"Risultati Google raccolti: {len(web_results)}. Analisi AI locale in corso…")
+    progress.info(f"Fonti web raccolte: {len(web_results)}. Analisi AI locale in corso…")
     proposed = ask_ollama(country, start_year, end_year, web_results, model)
     accepted = []
     rejected = []
