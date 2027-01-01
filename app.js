@@ -1,182 +1,103 @@
-
 document.addEventListener("DOMContentLoaded", () => {
-  const yearDisplay = document.querySelector(".year");
-  const player = document.querySelector("#youtube-player");
-  const titleDisplay = document.querySelector(".track-title");
-  const detailsDisplay = document.querySelector(".track-details");
-  const controls = document.querySelectorAll(".controls button");
-  const modeButtons = document.querySelectorAll(".radio-modes button");
-
-  if (!yearDisplay || !player || !titleDisplay || !detailsDisplay) return;
-
+  const $ = (selector) => document.querySelector(selector);
+  const yearDisplay = $(".year"), player = $("#youtube-player");
+  const titleDisplay = $(".track-title"), detailsDisplay = $(".track-details");
+  const yearSelector = $("#year-select"), modeSelector = $("#radio-mode");
+  const countrySelector = $("#country-select"), continentSelector = $("#continent-select");
+  const countryGroup = $("#country-group"), continentGroup = $("#continent-group");
   const STORAGE_KEY = "theYearRadioSession";
-  let year = 1970;
-  let mode = "world";
-  let country = "";
-  let continent = "";
-  let tracks = [];
-  let currentIndex = 0;
-  let loading = false;
+  const countries = [
+    "Afghanistan","Albania","Algeria","Andorra","Angola","Antigua and Barbuda","Argentina","Armenia","Australia","Austria","Azerbaijan",
+    "Bahamas","Bahrain","Bangladesh","Barbados","Belarus","Belgium","Belize","Benin","Bhutan","Bolivia","Bosnia and Herzegovina","Botswana","Brazil","Brunei","Bulgaria","Burkina Faso","Burundi",
+    "Cabo Verde","Cambodia","Cameroon","Canada","Central African Republic","Chad","Chile","China","Colombia","Comoros","Costa Rica","Croatia","Cuba","Cyprus","Czechia",
+    "Democratic Republic of the Congo","Denmark","Djibouti","Dominica","Dominican Republic",
+    "Ecuador","Egypt","El Salvador","Equatorial Guinea","Eritrea","Estonia","Eswatini","Ethiopia",
+    "Fiji","Finland","France",
+    "Gabon","Gambia","Georgia","Germany","Ghana","Greece","Grenada","Guatemala","Guinea","Guinea-Bissau","Guyana",
+    "Haiti","Honduras","Hungary",
+    "Iceland","India","Indonesia","Iran","Iraq","Ireland","Israel","Italy","Ivory Coast",
+    "Jamaica","Japan","Jordan",
+    "Kazakhstan","Kenya","Kiribati","Kosovo","Kuwait","Kyrgyzstan",
+    "Laos","Latvia","Lebanon","Lesotho","Liberia","Libya","Liechtenstein","Lithuania","Luxembourg",
+    "Madagascar","Malawi","Malaysia","Maldives","Mali","Malta","Marshall Islands","Mauritania","Mauritius","Mexico","Micronesia","Moldova","Monaco","Mongolia","Montenegro","Morocco","Mozambique","Myanmar",
+    "Namibia","Nauru","Nepal","Netherlands","New Zealand","Nicaragua","Niger","Nigeria","North Korea","North Macedonia","Norway",
+    "Oman",
+    "Pakistan","Palau","Palestine","Panama","Papua New Guinea","Paraguay","Peru","Philippines","Poland","Portugal",
+    "Qatar",
+    "Republic of the Congo","Romania","Russia","Rwanda",
+    "Saint Kitts and Nevis","Saint Lucia","Saint Vincent and the Grenadines","Samoa","San Marino","Sao Tome and Principe","Saudi Arabia","Senegal","Serbia","Seychelles","Sierra Leone","Singapore","Slovakia","Slovenia","Solomon Islands","Somalia","South Africa","South Korea","South Sudan","Spain","Sri Lanka","Sudan","Suriname","Sweden","Switzerland","Syria",
+    "Taiwan","Tajikistan","Tanzania","Thailand","Timor-Leste","Togo","Tonga","Trinidad and Tobago","Tunisia","Turkey","Turkmenistan","Tuvalu",
+    "Uganda","Ukraine","United Arab Emirates","United Kingdom","United States","Uruguay","Uzbekistan",
+    "Vanuatu","Vatican City","Venezuela","Vietnam",
+    "Yemen",
+    "Zambia","Zimbabwe"
+  ];
+  let year=1970, mode="national", country="Italy", continent="", tracks=[], currentIndex=0, loading=false;
 
-  const yearSelector = document.createElement("select");
-  yearSelector.className = "year-select";
-  yearSelector.setAttribute("aria-label", "Choose a music year");
-  for (let value = new Date().getFullYear(); value >= 1900; value--) {
-    const option = document.createElement("option");
-    option.value = String(value);
-    option.textContent = String(value);
-    yearSelector.appendChild(option);
+  for(let y=1970;y<=2027;y++){const option=document.createElement("option");option.value=String(y);option.textContent=String(y);yearSelector.appendChild(option);}
+  yearSelector.value="1970";
+  countries.forEach(name=>{const option=document.createElement("option");option.value=name;option.textContent=name;countrySelector.appendChild(option);});
+  countrySelector.value=country;
+
+  function updateSelectors(){
+    mode=modeSelector.value;
+    countryGroup.hidden=mode!=="national";
+    continentGroup.hidden=mode!=="continental";
   }
-  yearDisplay.after(yearSelector);
-
-  function saveSession() {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({
-      year, mode, country, continent, tracks, currentIndex
-    }));
-  }
-
-  function showMessage(title, detail) {
-    titleDisplay.textContent = title;
-    detailsDisplay.textContent = detail;
-  }
-
-  function renderTrack(index, autoplay = false) {
-    const track = tracks[index];
-    if (!track) return;
-    currentIndex = index;
-    yearDisplay.textContent = String(year);
-    yearSelector.value = String(year);
-    titleDisplay.textContent = track.title;
-    detailsDisplay.textContent = [track.channel, country || continent || mode.toUpperCase(), year]
-      .filter(Boolean).join(" · ");
-    player.src = `https://www.youtube.com/embed/${track.videoId}?rel=0${autoplay ? "&autoplay=1" : ""}`;
+  function saveSession(){localStorage.setItem(STORAGE_KEY,JSON.stringify({year,mode,country,continent,tracks,currentIndex}));}
+  function showMessage(title,detail){titleDisplay.textContent=title;detailsDisplay.textContent=detail;}
+  function renderTrack(index,autoplay=false){
+    const track=tracks[index];if(!track)return;
+    currentIndex=index;yearDisplay.textContent=String(year);titleDisplay.textContent=track.title;
+    detailsDisplay.textContent=[track.channel,country||continent||mode.toUpperCase(),year].filter(Boolean).join(" · ");
+    player.src="https://www.youtube.com/embed/"+track.videoId+"?rel=0"+(autoplay?"&autoplay=1":"");
     saveSession();
   }
-
-  function makeParams(exclude = []) {
-    const params = new URLSearchParams({
-      year: String(year),
-      mode,
-      ...(country ? {country} : {}),
-      ...(continent ? {continent} : {})
-    });
-    if (exclude.length) params.set("exclude", exclude.join(","));
-    return params;
+  function makeParams(exclude=[]){
+    const params=new URLSearchParams({year:String(year),mode,...(country?{country}:{}),...(continent?{continent}:{})});
+    if(exclude.length)params.set("exclude",exclude.join(","));return params;
   }
-
-  async function startSession() {
-    if (loading) return;
-    loading = true;
-    tracks = [];
-    currentIndex = 0;
-    player.src = "";
-    showMessage("Searching the world of music…", "Building your radio session");
-    try {
-      const response = await fetch(`/api/youtube/session?${makeParams()}`);
-      const data = await response.json();
-      if (!response.ok || data.status !== "success") throw new Error(data.message || "Search failed");
-      tracks = data.tracks || [];
-      if (!tracks.length) {
-        showMessage("No tracks found", "Try another year or radio mode");
-        return;
-      }
+  async function startSession(){
+    if(loading)return;
+    if(mode==="national"&&!country){showMessage("Choose a country","Select a country before tuning in.");return;}
+    if(mode==="continental"&&!continent){showMessage("Choose a continent","Select a continent before tuning in.");return;}
+    loading=true;tracks=[];currentIndex=0;player.src="about:blank";
+    showMessage("Searching the world of music…","Building your radio session");
+    try{
+      const response=await fetch("/api/youtube/session?"+makeParams());const data=await response.json();
+      if(!response.ok||data.status!=="success")throw new Error(data.message||"Search failed");
+      tracks=data.tracks||[];
+      if(!tracks.length){showMessage("No tracks found","Try another year or radio mode");return;}
       renderTrack(0);
-      if (tracks.length < 10) {
-        detailsDisplay.textContent += ` · ${tracks.length} tracks found`;
-      }
-    } catch (error) {
-      showMessage("Radio unavailable", error.message);
-    } finally {
-      loading = false;
-    }
+      if(tracks.length<10)detailsDisplay.textContent+=" · "+tracks.length+" tracks found";
+    }catch(error){showMessage("Radio unavailable",error.message);}
+    finally{loading=false;}
   }
-
-  async function nextTrack() {
-    if (loading) return;
-    if (currentIndex < tracks.length - 1) {
-      renderTrack(currentIndex + 1);
-      return;
-    }
-
-    loading = true;
-    showMessage("Searching for the next track…", "Finding something you haven't heard in this session");
-    try {
-      const exclude = tracks.map(track => track.videoId);
-      const response = await fetch(`/api/youtube/next?${makeParams(exclude)}`);
-      const data = await response.json();
-      if (!response.ok || data.status !== "success") throw new Error(data.message || "Next track failed");
-      const newTrack = data.tracks?.[0];
-      if (!newTrack) {
-        showMessage("No new track found", "Try another radio mode or start a new session");
-        return;
-      }
-      tracks.push(newTrack);
-      renderTrack(tracks.length - 1, true);
-    } catch (error) {
-      showMessage("Couldn't find the next track", error.message);
-    } finally {
-      loading = false;
-    }
+  async function nextTrack(){
+    if(loading)return;
+    if(currentIndex<tracks.length-1){renderTrack(currentIndex+1);return;}
+    if(!tracks.length){await startSession();return;}
+    loading=true;showMessage("Searching for the next track…","Finding something new");
+    try{
+      const response=await fetch("/api/youtube/next?"+makeParams(tracks.map(t=>t.videoId)));const data=await response.json();
+      if(!response.ok||data.status!=="success")throw new Error(data.message||"Next track failed");
+      const track=data.tracks?.[0];if(!track){showMessage("No new track found","Try another radio mode or year");return;}
+      tracks.push(track);renderTrack(tracks.length-1,true);
+    }catch(error){showMessage("Couldn't find the next track",error.message);}
+    finally{loading=false;}
   }
-
-  function previousTrack() {
-    if (currentIndex > 0) renderTrack(currentIndex - 1);
-  }
-
-  function playTrack() {
-    if (tracks[currentIndex]) renderTrack(currentIndex, true);
-  }
-
-  controls[0]?.addEventListener("click", previousTrack);
-  controls[1]?.addEventListener("click", playTrack);
-  controls[2]?.addEventListener("click", nextTrack);
-
-  yearSelector.addEventListener("change", () => {
-    year = Number(yearSelector.value);
+  $("#previous-track").addEventListener("click",()=>{if(currentIndex>0)renderTrack(currentIndex-1);});
+  $("#play-track").addEventListener("click",()=>{if(tracks[currentIndex])renderTrack(currentIndex,true);});
+  $("#next-track").addEventListener("click",nextTrack);
+  modeSelector.addEventListener("change",updateSelectors);
+  $("#tune-in").addEventListener("click",()=>{
+    year=Number(yearSelector.value);mode=modeSelector.value;
+    country=mode==="national"?countrySelector.value:"";
+    continent=mode==="continental"?continentSelector.value:"";
     startSession();
   });
-
-  modeButtons[0]?.addEventListener("click", () => {
-    mode = "world";
-    country = "";
-    continent = "";
-    startSession();
-  });
-
-  modeButtons[1]?.addEventListener("click", () => {
-    const value = window.prompt("Choose a continent (Africa, Asia, Europe, North America, South America, Oceania):");
-    if (!value?.trim()) return;
-    mode = "continental";
-    continent = value.trim();
-    country = "";
-    startSession();
-  });
-
-  modeButtons[2]?.addEventListener("click", () => {
-    const value = window.prompt("Enter a country (for example: Netherlands, Brazil, Japan):");
-    if (!value?.trim()) return;
-    mode = "national";
-    country = value.trim();
-    continent = "";
-    startSession();
-  });
-
-  // Restore the previous listening session after refresh.
-  try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
-    if (saved && Array.isArray(saved.tracks) && saved.tracks.length) {
-      year = saved.year || year;
-      mode = saved.mode || mode;
-      country = saved.country || "";
-      continent = saved.continent || "";
-      tracks = saved.tracks;
-      currentIndex = Math.min(saved.currentIndex || 0, tracks.length - 1);
-      renderTrack(currentIndex);
-    } else {
-      yearSelector.value = String(year);
-      startSession();
-    }
-  } catch {
-    startSession();
-  }
+  yearSelector.addEventListener("change",()=>{year=Number(yearSelector.value);});
+  updateSelectors();
+  // Start with the selected default: 1970, National Radio, Italy.
+  startSession();
 });
