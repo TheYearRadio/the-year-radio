@@ -49,11 +49,12 @@ document.addEventListener("DOMContentLoaded", () => {
     "Yemen",
     "Zambia","Zimbabwe"
   ];
-  let year=1970, mode="national", country="Italy", continent="", tracks=[], currentIndex=0, loading=false;
+  let year=1970, endYear=1979, mode="national", country="Italy", continent="", tracks=[], currentIndex=0, loading=false;
   let ytPlayer=null, ytReady=false, pendingVideo=null, autoAdvancePending=false;
 
-  for(let y=1970;y<=2027;y++){const option=document.createElement("option");option.value=String(y);option.textContent=String(y);yearSelector.appendChild(option);}
-  yearSelector.value="1970";
+  const decades=[["1970-1979","1970–1979"],["1980-1989","1980–1989"],["1990-1999","1990–1999"],["2000-2009","2000–2009"],["2010-2019","2010–2019"],["2020-2027","2020–2027"]];
+  decades.forEach(([value,label])=>{const option=document.createElement("option");option.value=value;option.textContent=label;yearSelector.appendChild(option);});
+  yearSelector.value="1970-1979";
   countries.forEach(name=>{const option=document.createElement("option");option.value=name;option.textContent=name;countrySelector.appendChild(option);});
   countrySelector.value=country;
 
@@ -96,8 +97,8 @@ document.addEventListener("DOMContentLoaded", () => {
   function playlistIds(){return tracks.map(track=>track.videoId).filter(Boolean);}
   function renderTrack(index,autoplay=false){
     const track=tracks[index];if(!track)return;
-    currentIndex=index;yearDisplay.textContent=String(year);titleDisplay.textContent=track.title;
-    detailsDisplay.textContent=[track.channel,country||continent||mode.toUpperCase(),year].filter(Boolean).join(" · ");
+    currentIndex=index;yearDisplay.textContent=year+"–"+endYear;titleDisplay.textContent=track.title;
+    detailsDisplay.textContent=[track.channel,country||continent||mode.toUpperCase(),year+"–"+endYear].filter(Boolean).join(" · ");
     updateMediaSession(track, autoplay ? "playing" : "paused");
     pendingVideo={index,autoplay};
     if(ytReady&&ytPlayer){
@@ -137,7 +138,7 @@ document.addEventListener("DOMContentLoaded", () => {
               currentIndex=playlistIndex;
               const track=tracks[currentIndex];
               titleDisplay.textContent=track.title;
-              detailsDisplay.textContent=[track.channel,country||continent||mode.toUpperCase(),year].filter(Boolean).join(" · ");
+              detailsDisplay.textContent=[track.channel,country||continent||mode.toUpperCase(),year+"–"+endYear].filter(Boolean).join(" · ");
               saveSession();
             }
             updateMediaSession(tracks[currentIndex], "playing");
@@ -176,7 +177,7 @@ document.addEventListener("DOMContentLoaded", () => {
   youtubeApiScript.async=true;
   document.head.appendChild(youtubeApiScript);
   function makeParams(exclude=[]){
-    const params=new URLSearchParams({year:String(year),mode,...(country?{country}:{}),...(continent?{continent}:{})});
+    const params=new URLSearchParams({year:String(year),endYear:String(endYear),mode,...(country?{country}:{}),...(continent?{continent}:{})});
     if(exclude.length)params.set("exclude",exclude.join(","));return params;
   }
   async function startSession(){
@@ -217,13 +218,13 @@ document.addEventListener("DOMContentLoaded", () => {
   $("#next-track").addEventListener("click",nextTrack);
   modeSelector.addEventListener("change",updateSelectors);
   $("#tune-in").addEventListener("click",()=>{
-    year=Number(yearSelector.value);mode=modeSelector.value;
+    const selectedDecade=yearSelector.value.split("-").map(Number);year=selectedDecade[0];endYear=selectedDecade[1];mode=modeSelector.value;
     country=mode==="national"?countrySelector.value:"";
     continent=mode==="continental"?continentSelector.value:"";
     startSession();
   });
-  yearSelector.addEventListener("change",()=>{year=Number(yearSelector.value);});
+  yearSelector.addEventListener("change",()=>{const selectedDecade=yearSelector.value.split("-").map(Number);year=selectedDecade[0];endYear=selectedDecade[1];yearDisplay.textContent=year+"–"+endYear;});
   updateSelectors();
-  // Start with the selected default: 1970, National Radio, Italy.
+  // Start with the selected default: 1970–1979, National Radio, Italy.
   startSession();
 });
