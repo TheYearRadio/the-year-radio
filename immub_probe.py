@@ -83,7 +83,7 @@ def parse_album(page, url, query_year):
             performer_match = re.search(r"Intérprete\(s\)\s*:\s*(.*)$", body, re.I)
             performer = performer_match.group(1).strip() if performer_match else album_artist
             raw_title = body.split("Intérprete(s):", 1)[0].strip()
-            raw_title = re.sub(r"\s*\([^)]*$", "", raw_title).strip()
+            raw_title = re.sub(r"\s*\([^)]*\)\s*$", "", raw_title).strip()
             raw_title = re.sub(r"\s+", " ", raw_title).strip(" |–-")
             if not raw_title:
                 continue
