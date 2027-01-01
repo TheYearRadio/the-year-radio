@@ -55,27 +55,6 @@ async function api(path,options={}){
  const response=await fetch(path,{...options,headers:{"Authorization":"Bearer "+adminToken,"Content-Type":"application/json",...(options.headers||{})}});
  const data=await response.json();if(!response.ok)throw new Error(data.message||"Errore durante la richiesta.");return data;
 }
-function updateMode(){
- const mode=$("mode").value;
- $("country-wrap").classList.toggle("hidden",mode!=="national");
- $("continent-wrap").classList.toggle("hidden",mode!=="continental");
- updateSuggestedPlaylistQuery();
-}
-function updateSuggestedPlaylistQuery(){
- const year=$("year").value;
- const mode=$("mode").value;
- const country=$("country").value.trim();
- const continent=$("continent").value;
- const input=$("playlist-query");
- if(input.dataset.edited==="true")return;
- if(mode==="national"){
-  input.value=country.toLowerCase()==="italy"?"playlist canzoni anni "+year+" Italia":"music playlist "+year+" "+country;
- }else if(mode==="continental"){
-  input.value=continent+" music playlist "+year;
- }else{
-  input.value="world music playlist "+year;
- }
-}
 function render(tracks){
  $("tracks").replaceChildren();
  if(!tracks.length){const empty=document.createElement("p");empty.textContent="Nessun candidato in attesa di revisione."; $("tracks").append(empty);return;}
@@ -112,7 +91,7 @@ async function decide(id,decision){
 }
 $("connect").addEventListener("click",async()=>{adminToken=$("token").value.trim();if(!adminToken){status("Inserisci la chiave amministratore.");return;}await load();});
 async function importManualUrls(approve){
- const mode=$("mode").value,year=Number($("year").value);
+ const mode="national",year=Number($("year").value);
  const urls=$("manual-urls").value.split(/\r?\n/).map(value=>value.trim()).filter(Boolean);
  if(!urls.length){status("Incolla almeno un URL YouTube.");return;}
  const payload={year,mode,country:$("country").value.trim(),continent:"",urls,approve};
@@ -129,9 +108,6 @@ async function importManualUrls(approve){
 }
 $("import-urls").addEventListener("click",()=>importManualUrls(false));
 $("import-approve").addEventListener("click",()=>importManualUrls(true));
-$("playlist-query").addEventListener("input",()=>{$("playlist-query").dataset.edited="true";});
-$("year").addEventListener("input",()=>{if($("playlist-query").dataset.edited!=="true")updateSuggestedPlaylistQuery();});
-$("country").addEventListener("input",()=>{if($("playlist-query").dataset.edited!=="true")updateSuggestedPlaylistQuery();});
 $("discover-playlists").addEventListener("click",async()=>{
  const mode=$("mode").value,year=Number($("year").value);
  const query=$("playlist-query").value.trim();
