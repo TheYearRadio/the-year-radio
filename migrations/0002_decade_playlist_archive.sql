@@ -34,7 +34,7 @@ ON radio_tracks(release_year);
 CREATE TABLE IF NOT EXISTS track_geography (
   track_id INTEGER NOT NULL REFERENCES radio_tracks(id) ON DELETE CASCADE,
   continent TEXT NOT NULL,
-  country TEXT,
+  country TEXT NOT NULL DEFAULT '',
   attribution_method TEXT NOT NULL DEFAULT 'playlist_search_context',
   confidence REAL NOT NULL DEFAULT 0.35,
   PRIMARY KEY(track_id, continent, country)
@@ -47,15 +47,16 @@ CREATE INDEX IF NOT EXISTS idx_track_geography_country
 ON track_geography(country, track_id);
 
 CREATE TABLE IF NOT EXISTS playlist_sources (
-  playlist_id TEXT PRIMARY KEY,
+  playlist_id TEXT NOT NULL,
   title TEXT,
   channel TEXT,
   decade_start INTEGER NOT NULL,
-  continent TEXT,
-  country TEXT,
+  continent TEXT NOT NULL,
+  country TEXT NOT NULL DEFAULT '',
   last_scanned_at TEXT,
   scan_count INTEGER NOT NULL DEFAULT 0,
-  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY(playlist_id, decade_start, continent, country)
 );
 
 CREATE TABLE IF NOT EXISTS playlist_discovery_jobs (
@@ -63,7 +64,7 @@ CREATE TABLE IF NOT EXISTS playlist_discovery_jobs (
   decade_start INTEGER NOT NULL CHECK (decade_start IN (1970,1980,1990,2000,2010,2020)),
   scope_type TEXT NOT NULL CHECK (scope_type IN ('continent','country')),
   continent TEXT NOT NULL,
-  country TEXT,
+  country TEXT NOT NULL DEFAULT '',
   search_query TEXT NOT NULL,
   status TEXT NOT NULL DEFAULT 'pending'
     CHECK (status IN ('pending','running','completed','failed')),
