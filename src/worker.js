@@ -674,6 +674,10 @@ export default {
       return Response.json({status:"error", message:"Endpoint amministrativo non trovato."}, {status:404});
     }
 
+    if (url.pathname === "/api/locale") {
+      return Response.json({countryCode: request.cf?.country || null});
+    }
+
     if (url.pathname === "/api/status") {
       try {
         const result = await env.DB.prepare("SELECT 1 AS connected").first();
