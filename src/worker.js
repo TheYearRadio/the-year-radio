@@ -209,6 +209,13 @@ async function importPlaylistSearch({queries, year, mode, country, continent}, e
   };
 }
 
+const COUNTRY_CONTINENTS = {"Algeria":"Africa","Angola":"Africa","Benin":"Africa","Botswana":"Africa","Burkina Faso":"Africa","Burundi":"Africa","Cabo Verde":"Africa","Cameroon":"Africa","Central African Republic":"Africa","Chad":"Africa","Comoros":"Africa","Democratic Republic of the Congo":"Africa","Republic of the Congo":"Africa","Djibouti":"Africa","Egypt":"Africa","Equatorial Guinea":"Africa","Eritrea":"Africa","Eswatini":"Africa","Ethiopia":"Africa","Gabon":"Africa","Gambia":"Africa","Ghana":"Africa","Guinea":"Africa","Guinea-Bissau":"Africa","Ivory Coast":"Africa","Kenya":"Africa","Lesotho":"Africa","Liberia":"Africa","Libya":"Africa","Madagascar":"Africa","Malawi":"Africa","Mali":"Africa","Mauritania":"Africa","Mauritius":"Africa","Morocco":"Africa","Mozambique":"Africa","Namibia":"Africa","Niger":"Africa","Nigeria":"Africa","Rwanda":"Africa","Sao Tome and Principe":"Africa","Senegal":"Africa","Seychelles":"Africa","Sierra Leone":"Africa","Somalia":"Africa","South Africa":"Africa","South Sudan":"Africa","Sudan":"Africa","Tanzania":"Africa","Togo":"Africa","Tunisia":"Africa","Uganda":"Africa","Zambia":"Africa","Zimbabwe":"Africa","Afghanistan":"Asia","Armenia":"Asia","Azerbaijan":"Asia","Bahrain":"Asia","Bangladesh":"Asia","Bhutan":"Asia","Brunei":"Asia","Cambodia":"Asia","China":"Asia","Georgia":"Asia","India":"Asia","Indonesia":"Asia","Iran":"Asia","Iraq":"Asia","Israel":"Asia","Japan":"Asia","Jordan":"Asia","Kazakhstan":"Asia","Kuwait":"Asia","Kyrgyzstan":"Asia","Laos":"Asia","Lebanon":"Asia","Malaysia":"Asia","Maldives":"Asia","Mongolia":"Asia","Myanmar":"Asia","Nepal":"Asia","North Korea":"Asia","Oman":"Asia","Pakistan":"Asia","Palestine":"Asia","Philippines":"Asia","Qatar":"Asia","Saudi Arabia":"Asia","Singapore":"Asia","South Korea":"Asia","Sri Lanka":"Asia","Syria":"Asia","Taiwan":"Asia","Tajikistan":"Asia","Thailand":"Asia","Timor-Leste":"Asia","Turkey":"Asia","Turkmenistan":"Asia","United Arab Emirates":"Asia","Uzbekistan":"Asia","Vietnam":"Asia","Yemen":"Asia","Albania":"Europe","Andorra":"Europe","Austria":"Europe","Belarus":"Europe","Belgium":"Europe","Bosnia and Herzegovina":"Europe","Bulgaria":"Europe","Croatia":"Europe","Cyprus":"Europe","Czechia":"Europe","Denmark":"Europe","Estonia":"Europe","Finland":"Europe","France":"Europe","Germany":"Europe","Greece":"Europe","Hungary":"Europe","Iceland":"Europe","Ireland":"Europe","Italy":"Europe","Kosovo":"Europe","Latvia":"Europe","Liechtenstein":"Europe","Lithuania":"Europe","Luxembourg":"Europe","Malta":"Europe","Moldova":"Europe","Monaco":"Europe","Montenegro":"Europe","Netherlands":"Europe","North Macedonia":"Europe","Norway":"Europe","Poland":"Europe","Portugal":"Europe","Romania":"Europe","Russia":"Europe","San Marino":"Europe","Serbia":"Europe","Slovakia":"Europe","Slovenia":"Europe","Spain":"Europe","Sweden":"Europe","Switzerland":"Europe","Ukraine":"Europe","United Kingdom":"Europe","Vatican City":"Europe","Antigua and Barbuda":"North America","Bahamas":"North America","Barbados":"North America","Belize":"North America","Canada":"North America","Costa Rica":"North America","Cuba":"North America","Dominica":"North America","Dominican Republic":"North America","El Salvador":"North America","Grenada":"North America","Guatemala":"North America","Haiti":"North America","Honduras":"North America","Jamaica":"North America","Mexico":"North America","Nicaragua":"North America","Panama":"North America","Saint Kitts and Nevis":"North America","Saint Lucia":"North America","Saint Vincent and the Grenadines":"North America","Trinidad and Tobago":"North America","United States":"North America","Argentina":"South America","Bolivia":"South America","Brazil":"South America","Chile":"South America","Colombia":"South America","Ecuador":"South America","Guyana":"South America","Paraguay":"South America","Peru":"South America","Suriname":"South America","Uruguay":"South America","Venezuela":"South America","Australia":"Oceania","Fiji":"Oceania","Kiribati":"Oceania","Marshall Islands":"Oceania","Micronesia":"Oceania","Nauru":"Oceania","New Zealand":"Oceania","Palau":"Oceania","Papua New Guinea":"Oceania","Samoa":"Oceania","Solomon Islands":"Oceania","Tonga":"Oceania","Tuvalu":"Oceania","Vanuatu":"Oceania"};
+function continentForCountry(country) {
+  const normalized = String(country || "").trim().toLowerCase();
+  const match = Object.entries(COUNTRY_CONTINENTS).find(([name]) => name.toLowerCase() === normalized);
+  return match ? match[1] : null;
+}
+
 async function fetchManualVideos(ids, env) {
   if (!env.YOUTUBE_API_KEY) throw new Error("Chiave YouTube API non configurata.");
   const found = [];
@@ -271,17 +278,18 @@ async function enrichCandidates(items, year, terms, env) {
 }
 
 async function getApprovedTracks({year,endYear=year,mode,country,continent,exclude=[],count=10},env){
- const where=["year BETWEEN ? AND ?","editorial_status = 'approved'","mode = ?","(description IS NULL OR description NOT LIKE '%[TYR_TEMP]%' OR created_at >= datetime('now', '-30 days'))"], values=[year,endYear,mode];
+ const where=["decade_start >= ?","decade_end <= ?"], values=[year,endYear];
  if(mode==="national"){where.push("lower(country)=lower(?)");values.push(country);}
  if(mode==="continental"){where.push("lower(continent)=lower(?)");values.push(continent);}
  const ids=[...new Set(exclude)].filter(id=>/^[a-zA-Z0-9_-]{6,20}$/.test(id)).slice(0,100);
  if(ids.length){where.push("video_id NOT IN ("+ids.map(()=>"?").join(",")+")");values.push(...ids);}
  values.push(Math.max(1,Math.min(10,Number(count)||1)));
  const result=await env.DB.prepare(`
- SELECT video_id,title,artist,channel,year,mode,country,continent,video_url,score,duration_seconds,verification_status
- FROM review_candidates WHERE ${where.join(" AND ")} ORDER BY RANDOM() LIMIT ?
+ SELECT video_id,title,artist,channel,decade_start,decade_end,country,continent,video_url,duration_seconds
+ FROM manual_tracks WHERE ${where.join(" AND ")}
+ ORDER BY RANDOM() LIMIT ?
  `).bind(...values).all();
- return (result.results||[]).map(t=>({videoId:t.video_id,title:t.title,channel:t.artist||t.channel||"Artista non indicato",year:t.year,mode:t.mode,country:t.country,continent:t.continent,url:t.video_url,score:t.score,durationSeconds:t.duration_seconds,verificationStatus:t.verification_status}));
+ return (result.results||[]).map(t=>({videoId:t.video_id,title:t.title,channel:t.artist||t.channel||"Artista non indicato",year:t.decade_start,endYear:t.decade_end,mode,country:t.country,continent:t.continent,url:t.video_url,durationSeconds:t.duration_seconds}));
 }
 
 async function discover({year, mode, country, continent, exclude = [], count = 10}, env) {
@@ -337,6 +345,83 @@ export default {
       for (let i = 0; i < Math.max(a.length, b.length); i++) mismatch |= (a[i] || 0) ^ (b[i] || 0);
       if (!expected || !token || mismatch !== 0) {
         return Response.json({status:"error", message:"Accesso non autorizzato."}, {status:401});
+      }
+
+      if (url.pathname === "/api/admin/manual-tracks" && request.method === "GET") {
+        try {
+          const where = [];
+          const values = [];
+          const decade = url.searchParams.get("decade") || "";
+          const country = (url.searchParams.get("country") || "").trim();
+          if (decade) {
+            const match = decade.match(/^(1970|1980|1990|2000|2010|2020)-(1979|1989|1999|2009|2019|2027)$/);
+            if (!match) return Response.json({status:"error",message:"Decennio non valido."},{status:400});
+            where.push("decade_start=?"); values.push(Number(match[1]));
+          }
+          if (country) { where.push("lower(country)=lower(?)"); values.push(country); }
+          const result = await env.DB.prepare(`
+            SELECT id,video_id,title,artist,channel,decade_start,decade_end,country,continent,video_url,thumbnail,duration_seconds,created_at
+            FROM manual_tracks ${where.length ? "WHERE "+where.join(" AND ") : ""}
+            ORDER BY decade_start DESC,country COLLATE NOCASE,title COLLATE NOCASE LIMIT 2000
+          `).bind(...values).all();
+          return Response.json({status:"success",tracks:result.results||[]});
+        } catch(error) { return Response.json({status:"error",message:error.message},{status:500}); }
+      }
+
+      if (url.pathname === "/api/admin/manual-tracks" && request.method === "POST") {
+        try {
+          const body = await request.json();
+          const rawUrls = Array.isArray(body.urls) ? body.urls : [];
+          const decade = String(body.decade || "");
+          const match = decade.match(/^(1970|1980|1990|2000|2010|2020)-(1979|1989|1999|2009|2019|2027)$/);
+          const country = String(body.country || "").trim();
+          const continent = continentForCountry(country);
+          if (!rawUrls.length || !match || !country || !continent) {
+            return Response.json({status:"error",message:"URL, decennio e paese valido sono obbligatori."},{status:400});
+          }
+          const decadeStart=Number(match[1]), decadeEnd=Number(match[2]);
+          const ids=[...new Set(rawUrls.map(extractYouTubeId).filter(Boolean))];
+          if (!ids.length) return Response.json({status:"error",message:"Non ho trovato URL YouTube validi."},{status:400});
+          if (ids.length>100) return Response.json({status:"error",message:"Puoi aggiungere al massimo 100 video per volta."},{status:400});
+          const videos=await fetchManualVideos(ids,env);
+          const byId=new Map(videos.map(video=>[video.id,video]));
+          let added=0,duplicates=0,skipped=0;
+          const statements=[];
+          for(const id of ids){
+            const video=byId.get(id);
+            if(!video){skipped++;continue;}
+            const seconds=durationToSeconds(video.contentDetails?.duration||"");
+            if(seconds<60||seconds>900||video.status?.embeddable===false){skipped++;continue;}
+            const snippet=video.snippet||{};
+            statements.push(env.DB.prepare(`
+              INSERT OR IGNORE INTO manual_tracks
+                (video_id,title,artist,channel,decade_start,decade_end,country,continent,video_url,description,thumbnail,duration_seconds,published_at)
+              VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
+            `).bind(id,snippet.title||"Titolo non disponibile",snippet.channelTitle||"",snippet.channelTitle||"",
+              decadeStart,decadeEnd,country,continent,`https://www.youtube.com/watch?v=${id}`,
+              snippet.description||"",snippet.thumbnails?.medium?.url||null,seconds,snippet.publishedAt||null));
+          }
+          if(statements.length){
+            const results=await env.DB.batch(statements);
+            added=results.reduce((sum,result)=>sum+(result.meta?.changes||0),0);
+            duplicates=statements.length-added;
+          }
+          skipped+=ids.length-videos.length;
+          return Response.json({status:"success",added,duplicates,skipped,message:`${added} brani aggiunti alla libreria · ${duplicates} duplicati · ${skipped} non disponibili o non incorporabili.`});
+        } catch(error) {
+          return Response.json({status:"error",message:error.message||"Aggiunta dei brani non riuscita."},{status:502});
+        }
+      }
+
+      if (url.pathname === "/api/admin/manual-tracks" && request.method === "DELETE") {
+        try {
+          const body=await request.json();
+          const id=Number(body.id);
+          if(!Number.isInteger(id)||id<1) return Response.json({status:"error",message:"Brano non valido."},{status:400});
+          const result=await env.DB.prepare("DELETE FROM manual_tracks WHERE id=?").bind(id).run();
+          if(!result.meta?.changes) return Response.json({status:"error",message:"Brano non trovato."},{status:404});
+          return Response.json({status:"success",deleted:result.meta.changes});
+        } catch(error) { return Response.json({status:"error",message:error.message},{status:500}); }
       }
 
       if (url.pathname === "/api/admin/discover" && request.method === "POST") {
