@@ -35,6 +35,6 @@ YouTube remains the playback provider through the official embedded player. The 
 
 ## Compliance gate — do not activate automatic API aggregation
 
-The official YouTube API Services Developer Policies restrict aggregation of API Data relating to channels owned by different content owners. A global archive that collects and combines playlist/video metadata across unrelated channels may therefore require a different compliant data source or explicit written authorization.
+The official YouTube API Services Developer Policies restrict aggregating API Data across different content owners. A clarification visible in Google's Issue Tracker indicates that displaying discrete, individually attributed search records and keeping a local queue of selected records may not typically be the prohibited kind of aggregation. However, the follow-up question about a persistent, publicly searchable index of records from unrelated channels is not formally resolved there. The public archive's intended persistent index therefore needs a YouTube API Compliance Audit before activation.
 
-The automatic crawler is intentionally not implemented or enabled in this branch. Do not deploy a cross-channel YouTube Data API crawler until this policy question has been resolved with YouTube API Services. The schema and decade model are design work only; they do not authorize collection or aggregation.
+The automatic crawler is intentionally not implemented or enabled in this branch. Do not deploy a persistent cross-channel index until the API Compliance team has reviewed the use case. The schema and decade model are design work only; they do not authorize collection or aggregation. Non-authorized API Data also has a 30-day refresh-or-delete requirement.
