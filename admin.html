@@ -37,6 +37,13 @@ button.secondary{background:transparent;color:var(--text)}button.reject{backgrou
 <p class="meta">La ricerca considera fino a 10 playlist pertinenti e scorre le pagine dei loro contenuti, fino a 500 video complessivi per ricerca. I duplicati già presenti non vengono reinseriti. Vengono esclusi solo video non disponibili, non incorporabili o fuori dalla durata prevista. Il sistema non può garantire da solo che ogni brano sia davvero dell'anno indicato: la verifica e l'approvazione restano tue.</p>
 </section>
 <section class="panel">
+<h2>Importa ricerca musicale indipendente</h2>
+<p class="meta">Incolla il JSON prodotto dal motore di ricerca esterno. Le fonti devono essere pagine web indipendenti da YouTube; YouTube viene controllato soltanto per confermare il video finale da riprodurre. I brani entrano in revisione, mai approvati automaticamente. I brani importati con questo metodo scadono dalla radio dopo 30 giorni.</p>
+<label for="research-json">Risultati della ricerca (JSON)</label>
+<textarea id="research-json" rows="10" placeholder='{"year":1980,"endYear":1989,"mode":"national","country":"Italy","tracks":[{"title":"Titolo del brano","artist":"Artista","releaseYear":1982,"youtubeUrl":"https://www.youtube.com/watch?v=XXXXXXXXXXX","sources":[{"title":"Fonte indipendente","url":"https://example.org/song","evidence":"Prova della data di pubblicazione"}]}]}' style="width:100%;padding:12px;border:1px solid var(--line);border-radius:8px;background:#11140f;color:var(--text);font:inherit;resize:vertical"></textarea>
+<div class="actions"><button id="import-research">Importa in revisione</button></div>
+</section>
+<section class="panel">
 <h2>Importa i tuoi video YouTube</h2>
 <p class="meta">Incolla gli URL dei video, uno per riga. Puoi inserirne fino a 100 alla volta. I video vengono recuperati da YouTube e aggiunti alla coda “In attesa”: non entrano direttamente in radio.</p>
 <label for="manual-urls">URL YouTube</label>
@@ -86,7 +93,7 @@ function render(tracks){
   const card=document.createElement("article");card.className="track";
   if(track.thumbnail&&track.thumbnail.startsWith("https://")){const img=document.createElement("img");img.src=track.thumbnail;img.alt="";img.loading="lazy";card.append(img);}
   const title=document.createElement("h2");title.textContent=track.title||"Titolo non disponibile";
-  const channel=document.createElement("p");channel.textContent="Canale: "+(track.channel||"non indicato");
+  const channel=document.createElement("p");channel.textContent="Artista: "+(track.artist||track.channel||"non indicato")+(track.channel&&track.artist?" · Canale YouTube: "+track.channel:"");
   const meta=document.createElement("p");meta.className="meta";
   meta.textContent=[track.year,track.country||track.continent,track.mode,"Punteggio: "+track.score,"Durata: "+Math.floor((track.duration_seconds||0)/60)+" min","Verifica storica: "+(track.verification_status||"pending")].filter(Boolean).join(" · ");
   card.append(title,channel,meta);
@@ -130,6 +137,20 @@ async function importManualUrls(approve){
  }catch(error){status(error.message);}
  finally{button.disabled=false;}
 }
+$("import-research").addEventListener("click",async()=>{
+ const button=$("import-research");
+ let payload;
+ try{payload=JSON.parse($("research-json").value);}
+ catch(_){status("Il contenuto non è un JSON valido.");return;}
+ button.disabled=true;status("Controllo fonti indipendenti e link YouTube…");
+ try{
+  const result=await api("/api/admin/import-research",{method:"POST",body:JSON.stringify(payload)});
+  status(result.message+" Duplicati: "+result.duplicates+". Da correggere o verificare: "+(result.skipped||[]).join(" · "));
+  $("research-json").value="";
+  $("queue-filter").value="pending";await load();
+ }catch(error){status(error.message);}
+ finally{button.disabled=false;}
+});
 $("import-urls").addEventListener("click",()=>importManualUrls(false));
 $("import-approve").addEventListener("click",()=>importManualUrls(true));
 $("discover-playlists").addEventListener("click",async()=>{
