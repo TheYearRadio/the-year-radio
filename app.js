@@ -10,13 +10,13 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // Archivio musicale di prova
   const tracks = [
-    {
-      title: "Suru 'Au",
-      artist: "'Au Tahana ensemble",
-      country: "Solomon Islands",
-      year: 1971,
-      videoId: "w-BGoxRvgSE"
-    }
+   {
+  title: "One Way Wind",
+  artist: "The Cats",
+  country: "Netherlands",
+  year: 1971,
+  videoId: "jhe3NJ5rvOw"
+}
   ];
 
   let currentTrack = 0;
