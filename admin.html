@@ -38,7 +38,7 @@ button.secondary{background:transparent;color:var(--text)}button.reject{backgrou
 <p class="meta">La ricerca aggiunge risultati alla coda: non li pubblica nella radio e non li approva automaticamente.</p>
 <p class="meta"><strong>Controllo obbligatorio:</strong> il punteggio e i filtri automatici non riconoscono con certezza la musica generata con AI. Apri il video e verifica che sia una registrazione originale di un artista reale prima di approvarlo. Controlla separatamente anche l'attribuzione dell'anno.</p>
 </section>
-<div class="actions"><button id="refresh" class="secondary">Aggiorna coda</button><button id="logout" class="secondary">Esci</button></div>
+<div class="actions"><label for="queue-filter">Visualizza</label><select id="queue-filter"><option value="pending">In attesa</option><option value="approved">Approvati · archivio radio</option><option value="rejected">Rifiutati</option></select><button id="refresh" class="secondary">Aggiorna</button><button id="logout" class="secondary">Esci</button></div>
 <div id="tracks"></div>
 </section></main>
 <script>
@@ -75,18 +75,23 @@ function render(tracks){
  }
 }
 async function load(){
- status("Caricamento coda…");
- try{const data=await api("/api/admin/tracks");render(data.tracks||[]);$("queue").classList.remove("hidden");$("login").classList.add("hidden");status((data.tracks||[]).length+" candidati in attesa.");}
- catch(error){status(error.message);}
+ const filter=$("queue-filter").value;status("Caricamento archivio…");
+ try{
+  const data=await api("/api/admin/tracks?status="+encodeURIComponent(filter));render(data.tracks||[]);
+  $("queue").classList.remove("hidden");$("login").classList.add("hidden");
+  const labels={pending:"in attesa",approved:"approvati nell'archivio radio",rejected:"rifiutati"};
+  status((data.tracks||[]).length+" candidati "+labels[filter]+".");
+ }catch(error){status(error.message);}
 }
 async function decide(id,decision){
  const label=decision==="approve"?"approvare":"rifiutare";
  if(!confirm("Vuoi "+label+" questo candidato?"))return;
- try{await api("/api/admin/tracks",{method:"POST",body:JSON.stringify({id,decision})});status(decision==="approve"?"Candidato approvato editorialmente.":"Candidato rifiutato.");await load();}
+ try{await api("/api/admin/tracks",{method:"POST",body:JSON.stringify({id,decision})});status(decision==="approve"?"Candidato approvato editorialmente: sarà disponibile nella radio per anno e area corrispondenti.":"Candidato rifiutato.");await load();}
  catch(error){status(error.message);}
 }
 $("connect").addEventListener("click",async()=>{adminToken=$("token").value.trim();if(!adminToken){status("Inserisci la chiave amministratore.");return;}await load();});
 $("refresh").addEventListener("click",load);
+$("queue-filter").addEventListener("change",load);
 $("mode").addEventListener("change",updateMode);
 $("discover").addEventListener("click",async()=>{
  const mode=$("mode").value,year=Number($("year").value);
