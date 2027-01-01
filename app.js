@@ -64,10 +64,40 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   function saveSession(){localStorage.setItem(STORAGE_KEY,JSON.stringify({year,mode,country,continent,tracks,currentIndex}));}
   function showMessage(title,detail){titleDisplay.textContent=title;detailsDisplay.textContent=detail;}
+
+  // Integrates the YouTube player with iOS Safari's system media controls.
+  function updateMediaSession(track, playbackState) {
+    if (!("mediaSession" in navigator)) return;
+    try {
+      if (track && "MediaMetadata" in window) {
+        navigator.mediaSession.metadata = new MediaMetadata({
+          title: track.title || "THE YEAR RADIO",
+          artist: track.channel || "THE YEAR RADIO",
+          album: [track.year, track.country || track.continent || track.mode].filter(Boolean).join(" · ")
+        });
+      }
+      if (playbackState) navigator.mediaSession.playbackState = playbackState;
+    } catch (_) {}
+  }
+  function setupMediaSession() {
+    if (!("mediaSession" in navigator)) return;
+    const actions = {
+      play: () => { if (ytReady && ytPlayer) ytPlayer.playVideo(); },
+      pause: () => { if (ytReady && ytPlayer) ytPlayer.pauseVideo(); },
+      nexttrack: () => { nextTrack(); },
+      previoustrack: () => { if (currentIndex > 0) renderTrack(currentIndex - 1, true); }
+    };
+    for (const [name, handler] of Object.entries(actions)) {
+      try { navigator.mediaSession.setActionHandler(name, handler); } catch (_) {}
+    }
+  }
+  setupMediaSession();
+
   function renderTrack(index,autoplay=false){
     const track=tracks[index];if(!track)return;
     currentIndex=index;yearDisplay.textContent=String(year);titleDisplay.textContent=track.title;
     detailsDisplay.textContent=[track.channel,country||continent||mode.toUpperCase(),year].filter(Boolean).join(" · ");
+    updateMediaSession(track, autoplay ? "playing" : "paused");
     pendingVideo={videoId:track.videoId,autoplay};
     if(ytReady&&ytPlayer){
       if(autoplay)ytPlayer.loadVideoById(track.videoId);
@@ -90,6 +120,9 @@ document.addEventListener("DOMContentLoaded", () => {
           }
         },
         onStateChange:event=>{
+          if(event.data===YT.PlayerState.PLAYING) updateMediaSession(tracks[currentIndex], "playing");
+          else if(event.data===YT.PlayerState.PAUSED || event.data===YT.PlayerState.CUED) updateMediaSession(tracks[currentIndex], "paused");
+          else if(event.data===YT.PlayerState.ENDED) updateMediaSession(tracks[currentIndex], "none");
           if(event.data===YT.PlayerState.ENDED&&!autoAdvancePending){
             autoAdvancePending=true;
             nextTrack().finally(()=>{autoAdvancePending=false;});
@@ -144,7 +177,11 @@ document.addEventListener("DOMContentLoaded", () => {
     finally{loading=false;}
   }
   $("#previous-track").addEventListener("click",()=>{if(currentIndex>0)renderTrack(currentIndex-1);});
-  $("#play-track").addEventListener("click",()=>{if(tracks[currentIndex])renderTrack(currentIndex,true);});
+  $("#play-track").addEventListener("click",()=>{
+    if(!tracks[currentIndex])return;
+    if(ytReady&&ytPlayer&&ytPlayer.getPlayerState()===YT.PlayerState.PLAYING)ytPlayer.pauseVideo();
+    else renderTrack(currentIndex,true);
+  });
   $("#next-track").addEventListener("click",nextTrack);
   modeSelector.addEventListener("change",updateSelectors);
   $("#tune-in").addEventListener("click",()=>{
