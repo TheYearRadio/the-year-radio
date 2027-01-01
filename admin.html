@@ -43,6 +43,19 @@ button.secondary{background:transparent;color:var(--text)}button.reject{backgrou
 <textarea id="manual-urls" rows="7" placeholder="https://www.youtube.com/watch?v=XXXXXXXXXXX&#10;https://youtu.be/YYYYYYYYYYY" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:8px;background:#11140f;color:var(--text);font:inherit;resize:vertical"></textarea>
 <div class="actions"><button id="import-urls">Importa in attesa</button><button id="import-approve">Importa e approva</button></div>
 </section>
+<section class="panel" id="archive-panel">
+<h2>Playlist archivio radio</h2>
+<p class="meta">Vista privata e di sola lettura: mostra tutti i brani approvati che possono essere selezionati dalla radio per l'anno e l'area scelti. La radio pubblica ne seleziona fino a 10 per sessione.</p>
+<div class="fields">
+ <div><label for="archive-year">Anno</label><input id="archive-year" type="number" min="1970" max="2027" value="1970"></div>
+ <div><label for="archive-mode">Modalità radio</label><select id="archive-mode"><option value="national" selected>National Radio</option><option value="continental">Continental Radio</option><option value="world">World Radio</option></select></div>
+ <div id="archive-country-wrap"><label for="archive-country">Paese</label><input id="archive-country" type="text" value="Italy" placeholder="Es. Italy, Brazil, Japan"></div>
+ <div id="archive-continent-wrap" class="hidden"><label for="archive-continent">Continente</label><input id="archive-continent" type="text" placeholder="Es. Europe, Africa"></div>
+</div>
+<div class="actions"><button id="load-archive" type="button">Mostra playlist approvata</button></div>
+<p id="archive-status" class="meta" aria-live="polite"></p>
+<div id="archive-tracks"></div>
+</section>
 <div class="actions"><label for="queue-filter">Visualizza</label><select id="queue-filter"><option value="pending">In attesa</option><option value="approved">Approvati · archivio radio</option><option value="rejected">Rifiutati</option></select><button id="refresh" class="secondary">Aggiorna</button><button id="logout" class="secondary">Esci</button></div>
 <div id="tracks"></div>
 </section></main>
@@ -123,6 +136,43 @@ $("discover-playlists").addEventListener("click",async()=>{
 });
 $("refresh").addEventListener("click",load);
 $("queue-filter").addEventListener("change",load);
+
+function updateArchiveFields(){
+ const mode=$("archive-mode").value;
+ $("archive-country-wrap").classList.toggle("hidden",mode!=="national");
+ $("archive-continent-wrap").classList.toggle("hidden",mode!=="continental");
+}
+$("archive-mode").addEventListener("change",updateArchiveFields);
+$("load-archive").addEventListener("click",loadApprovedPlaylist);
+async function loadApprovedPlaylist(){
+ const year=Number($("archive-year").value),mode=$("archive-mode").value;
+ const country=$("archive-country").value.trim(),continent=$("archive-continent").value.trim();
+ const target=$("archive-tracks");target.replaceChildren();
+ if(!Number.isInteger(year)||year<1970||year>2027){$("archive-status").textContent="Inserisci un anno valido.";return;}
+ if(mode==="national"&&!country){$("archive-status").textContent="Inserisci il paese.";return;}
+ if(mode==="continental"&&!continent){$("archive-status").textContent="Inserisci il continente.";return;}
+ const params=new URLSearchParams({status:"approved",year:String(year),mode});
+ if(country&&mode==="national")params.set("country",country);
+ if(continent&&mode==="continental")params.set("continent",continent);
+ $("load-archive").disabled=true;$("archive-status").textContent="Caricamento playlist approvata…";
+ try{
+  const data=await api("/api/admin/tracks?"+params.toString()),tracks=data.tracks||[];
+  $("archive-status").textContent=tracks.length+" brani approvati · "+year+" · "+(mode==="national"?country:mode==="continental"?continent:"World Radio")+(data.truncated?" · visualizzati i primi 1000":"");
+  if(!tracks.length){const empty=document.createElement("p");empty.className="meta";empty.textContent="Nessun brano approvato per questa selezione.";target.append(empty);return;}
+  tracks.forEach((track,index)=>{
+   const card=document.createElement("article");card.className="track";
+   const title=document.createElement("h2"),number=document.createElement("span");number.className="meta";number.textContent=String(index+1).padStart(2,"0")+" · ";
+   title.append(number,document.createTextNode(track.title||"Titolo non disponibile"));
+   const meta=document.createElement("p");meta.className="meta";meta.textContent=[track.channel||track.artist||"Canale non indicato",track.year,track.country||track.continent||"World","Verifica: "+(track.verification_status||"pending")].filter(Boolean).join(" · ");
+   card.append(title,meta);
+   if(track.thumbnail&&track.thumbnail.startsWith("https://")){const img=document.createElement("img");img.src=track.thumbnail;img.alt="";img.loading="lazy";card.append(img);}
+   if(track.video_url){const link=document.createElement("a");link.href=track.video_url;link.target="_blank";link.rel="noopener noreferrer";link.textContent="Apri video su YouTube";card.append(link);}
+   target.append(card);
+  });
+ }catch(error){$("archive-status").textContent=error.message;}
+ finally{$("load-archive").disabled=false;}
+}
+updateArchiveFields();
 
 $("logout").addEventListener("click",()=>{adminToken="";$("token").value="";$("queue").classList.add("hidden");$("login").classList.remove("hidden");status("Sessione terminata.");});
 
