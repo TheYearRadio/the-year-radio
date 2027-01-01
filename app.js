@@ -6,6 +6,23 @@ document.addEventListener("DOMContentLoaded", () => {
   const countrySelector = $("#country-select"), continentSelector = $("#continent-select");
   const countryGroup = $("#country-group"), continentGroup = $("#continent-group");
   const STORAGE_KEY = "theYearRadioSession";
+  const THEME_KEY = "theYearRadioTheme";
+  const themeToggle = $("#theme-toggle");
+  function setTheme(theme) {
+    const dark = theme === "dark";
+    document.documentElement.dataset.theme = dark ? "dark" : "light";
+    themeToggle.textContent = dark ? "LIGHT MODE" : "DARK MODE";
+    themeToggle.setAttribute("aria-label", dark ? "Activate light mode" : "Activate dark mode");
+    themeToggle.setAttribute("aria-pressed", String(dark));
+  }
+  let savedTheme = "light";
+  try { savedTheme = localStorage.getItem(THEME_KEY) || "light"; } catch (_) {}
+  setTheme(savedTheme);
+  themeToggle.addEventListener("click", () => {
+    const nextTheme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+    setTheme(nextTheme);
+    try { localStorage.setItem(THEME_KEY, nextTheme); } catch (_) {}
+  });
   const countries = [
     "Afghanistan","Albania","Algeria","Andorra","Angola","Antigua and Barbuda","Argentina","Armenia","Australia","Austria","Azerbaijan",
     "Bahamas","Bahrain","Bangladesh","Barbados","Belarus","Belgium","Belize","Benin","Bhutan","Bolivia","Bosnia and Herzegovina","Botswana","Brazil","Brunei","Bulgaria","Burkina Faso","Burundi",
