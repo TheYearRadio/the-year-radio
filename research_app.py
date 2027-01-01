@@ -90,9 +90,10 @@ def start_years_label(start_year, end_year):
 
 
 def ask_ollama(country, start_year, end_year, results, model):
+    # Keep the first-stage prompt compact for local 8B models.
     compact = [
-        {"id": i + 1, "title": item["title"], "url": item["url"], "snippet": item["snippet"]}
-        for i, item in enumerate(results)
+        {"id": i + 1, "title": item["title"][:180], "url": item["url"], "snippet": item["snippet"][:350]}
+        for i, item in enumerate(results[:12])
     ]
     prompt = f"""
 You are the research assistant for THE YEAR RADIO.
@@ -132,7 +133,8 @@ Search results:
             ],
             "format": "json",
             "stream": False,
-            "options": {"temperature": 0.1},
+            "think": False,
+            "options": {"temperature": 0.1, "num_ctx": 4096, "num_predict": 1200},
         },
         timeout=300,
     )
@@ -200,8 +202,8 @@ def verify_web_evidence(title, artist, claimed_year, country, start_year, end_ye
         return False, None, "Google non ha restituito fonti verificabili.", []
 
     compact = [
-        {"id": i + 1, "title": x["title"], "url": x["url"], "snippet": x["snippet"]}
-        for i, x in enumerate(evidence[:12])
+        {"id": i + 1, "title": x["title"][:180], "url": x["url"], "snippet": x["snippet"][:350]}
+        for i, x in enumerate(evidence[:8])
     ]
     prompt = f"""
 Valuta in modo rigoroso se questo brano è reale e se i dati sono supportati dalle fonti Google qui sotto.
@@ -231,7 +233,8 @@ Fonti:
             ],
             "format": "json",
             "stream": False,
-            "options": {"temperature": 0.0},
+            "think": False,
+            "options": {"temperature": 0.0, "num_ctx": 4096, "num_predict": 500},
         },
         timeout=300,
     )
