@@ -109,10 +109,10 @@ async function importManualUrls(approve){
 $("import-urls").addEventListener("click",()=>importManualUrls(false));
 $("import-approve").addEventListener("click",()=>importManualUrls(true));
 $("discover-playlists").addEventListener("click",async()=>{
- const mode=$("mode").value,year=Number($("year").value);
- const query=$("playlist-query").value.trim();
- const payload={year,mode,country:mode==="national"?$("country").value.trim():"",continent:mode==="continental"?$("continent").value:"",query};
- if(!query){status("Scrivi cosa cercare su YouTube.");return;}
+ const year=Number($("year").value);
+ const country=$("country").value.trim();
+ const payload={year,mode:"national",country};
+ if(!Number.isInteger(year)||year<1970||year>2027||!country){status("Inserisci un anno valido e un paese.");return;}
  $("discover-playlists").disabled=true;status("Cerco playlist per "+year+" · "+country+" e raccolgo i video contenuti…");
  try{
   const result=await api("/api/admin/import-playlists",{method:"POST",body:JSON.stringify(payload)});
