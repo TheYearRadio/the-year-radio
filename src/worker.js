@@ -110,6 +110,232 @@ async function youtubeApi(path, params, env) {
   return response.json();
 }
 
+
+function decodeGoogleText(value = "") {
+  try { return decodeURIComponent(String(value).replace(/\+/g, " ")); }
+  catch (_) { return String(value); }
+}
+
+async function browserMarkdown(url, env) {
+  if (!env.BROWSER || typeof env.BROWSER.quickAction !== "function") {
+    throw new Error("Browser Run non configurato: aggiungi il binding BROWSER al Worker.");
+  }
+  const response = await env.BROWSER.quickAction("markdown", {
+    url,
+    gotoOptions: { waitUntil: "networkidle2" }
+  });
+  if (!response.ok) throw new Error("Browser Run ha restituito HTTP " + response.status);
+  const raw = await response.text();
+  let payload;
+  try { payload = JSON.parse(raw); } catch (_) { payload = null; }
+  const markdown = typeof payload === "string" ? payload :
+    payload?.result || payload?.markdown || payload?.content || raw;
+  if (!String(markdown).trim()) throw new Error("La pagina non ha restituito testo leggibile.");
+  return String(markdown);
+}
+
+function spotifyPlaylistIds(markdown) {
+  const source = decodeGoogleText(String(markdown || "").replace(/&amp;/g, "&"));
+  const ids = new Set();
+  const pattern = /open\.spotify\.com\/(?:intl-[a-z]{2}\/)?playlist\/([A-Za-z0-9]{22})/gi;
+  for (const match of source.matchAll(pattern)) ids.add(match[1]);
+  return [...ids].slice(0, 5);
+}
+
+function spotifyCountryCode(country) {
+  const wanted = String(country || "").trim().toLowerCase();
+  const aliases = {
+    "ivory coast":"CI","czechia":"CZ","south korea":"KR","north korea":"KP",
+    "democratic republic of the congo":"CD","republic of the congo":"CG",
+    "russia":"RU","taiwan":"TW","palestine":"PS","vatican city":"VA"
+  };
+  if (aliases[wanted]) return aliases[wanted];
+  for (let a = 65; a <= 90; a++) {
+    for (let b = 65; b <= 90; b++) {
+      const code = String.fromCharCode(a, b);
+      const name = countryFromChannelCode(code);
+      if (name && name.toLowerCase() === wanted) return code;
+    }
+  }
+  return null;
+}
+
+async function spotifyAccessToken(env) {
+  if (!env.SPOTIFY_CLIENT_ID || !env.SPOTIFY_CLIENT_SECRET) {
+    throw new Error("Mancano i segreti SPOTIFY_CLIENT_ID e SPOTIFY_CLIENT_SECRET nel Worker.");
+  }
+  const credentials = btoa(String(env.SPOTIFY_CLIENT_ID) + ":" + String(env.SPOTIFY_CLIENT_SECRET));
+  const response = await fetch("https://accounts.spotify.com/api/token", {
+    method: "POST",
+    headers: {
+      "Authorization": "Basic " + credentials,
+      "Content-Type": "application/x-www-form-urlencoded"
+    },
+    body: "grant_type=client_credentials"
+  });
+  if (!response.ok) throw new Error("Autenticazione Spotify non riuscita (HTTP " + response.status + ").");
+  const data = await response.json();
+  if (!data.access_token) throw new Error("Spotify non ha restituito un token di accesso.");
+  return data.access_token;
+}
+
+async function spotifyRequest(path, token, market) {
+  const url = new URL("https://api.spotify.com/v1/" + path);
+  if (market) url.searchParams.set("market", market);
+  const response = await fetch(url, {headers:{Authorization:"Bearer " + token}});
+  if (!response.ok) {
+    const detail = await response.text();
+    throw new Error("Spotify API HTTP " + response.status + ": " + detail.slice(0, 180));
+  }
+  return response.json();
+}
+
+function simpleMusicText(value = "") {
+  return cleanText(String(value)).replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+function youtubeTitleMatch(track, video) {
+  const title = simpleMusicText(track.title);
+  const candidate = simpleMusicText(video.snippet?.title || "");
+  const channel = simpleMusicText(video.snippet?.channelTitle || "");
+  const titleWords = title.split(" ").filter(word => word.length > 1);
+  if (!titleWords.length) return false;
+  const matched = titleWords.filter(word => candidate.includes(word)).length / titleWords.length;
+  const artistWords = simpleMusicText((track.artists || []).join(" ")).split(" ").filter(word => word.length > 2);
+  const artistMatches = artistWords.length
+    ? artistWords.filter(word => candidate.includes(word) || channel.includes(word)).length / artistWords.length
+    : 0;
+  return matched >= 0.72 && (artistMatches >= 0.5 || /\b(official|vevo|topic|records|recordings)\b/i.test(video.snippet?.channelTitle || ""));
+}
+
+function hasAIDisclosure(text = "") {
+  return /altered or synthetic content|made with ai|ai[- ]generated|generated with ai|synthetic media|contenuto alterato o sintetico|generato con ai|contenido alterado o sintetico|generado con ia|contenu modifie ou synthetique|mit ki erstellt/i.test(simpleMusicText(text));
+}
+
+async function findSpotifyTrackOnYouTube(track, env) {
+  const artists = (track.artists || []).join(", ");
+  const query = '"' + track.title + '" "' + artists + '" official audio';
+  const items = await searchCandidates(query, env);
+  if (!items.length) return null;
+  const ids = [...new Set(items.map(item => item.id?.videoId).filter(Boolean))].slice(0, 25);
+  if (!ids.length) return null;
+  const details = await youtubeApi("videos", {
+    part: "snippet,contentDetails,status", id: ids.join(",")
+  }, env);
+  const byId = new Map((details.items || []).map(video => [video.id, video]));
+  const candidates = items.map(item => {
+    const video = byId.get(item.id?.videoId);
+    if (!video) return null;
+    const seconds = durationToSeconds(video.contentDetails?.duration || "");
+    const text = (video.snippet?.title || "") + " " + (video.snippet?.description || "");
+    if (seconds < 90 || seconds > 600 || video.status?.embeddable === false) return null;
+    if (scoreTrack(item, track.year, [track.title, ...track.artists]) < 50) return null;
+    if (!youtubeTitleMatch(track, video)) return null;
+    return {
+      videoId: video.id,
+      title: video.snippet?.title || track.title,
+      channel: video.snippet?.channelTitle || "",
+      url: "https://www.youtube.com/watch?v=" + video.id,
+      durationSeconds: seconds,
+      publishedAt: video.snippet?.publishedAt || null,
+      description: video.snippet?.description || "",
+      aiTextFlag: hasAIDisclosure(text)
+    };
+  }).filter(Boolean).filter(video => !video.aiTextFlag);
+  if (!candidates.length) return null;
+  candidates.sort((a, b) => {
+    const official = value => /\b(official|vevo|topic|records|recordings)\b/i.test(value) ? 1 : 0;
+    return official(b.channel) - official(a.channel);
+  });
+  const chosen = candidates[0];
+  const pageText = await browserMarkdown(chosen.url, env).catch(() => "");
+  if (hasAIDisclosure(pageText)) return null;
+  return {...chosen, youtubeDisclosureCheck:pageText ? "no_visible_ai_disclosure_found" : "not_checked"};
+}
+
+async function discoverFromSpotify({decade, country}, env) {
+  const range = VALID_DECADES[decade];
+  if (!range) throw new Error("Seleziona un decennio valido.");
+  if (!country || !continentForCountry(country)) throw new Error("Seleziona un paese valido.");
+  if (!env.YOUTUBE_API_KEY) throw new Error("Chiave YouTube API non configurata.");
+  const market = spotifyCountryCode(country);
+  const query = country + " music " + range[0] + " " + range[1] + " Spotify playlist";
+  const googleUrl = "https://www.google.com/search?q=" + encodeURIComponent(query + " site:open.spotify.com/playlist") + "&num=10";
+  const googleMarkdown = await browserMarkdown(googleUrl, env);
+  const playlistIds = spotifyPlaylistIds(googleMarkdown);
+  if (!playlistIds.length) {
+    throw new Error("Google non ha restituito link diretti a playlist Spotify leggibili. Prova con un'altra formulazione o incolla una playlist pubblica.");
+  }
+  const token = await spotifyAccessToken(env);
+  const playlists = [];
+  const tracks = new Map();
+  for (const playlistId of playlistIds) {
+    const details = await spotifyRequest("playlists/" + playlistId + "?fields=name,external_urls,owner(display_name)", token, market);
+    playlists.push({
+      id: playlistId,
+      name: details.name || "Playlist Spotify",
+      url: details.external_urls?.spotify || "https://open.spotify.com/playlist/" + playlistId,
+      owner: details.owner?.display_name || ""
+    });
+    let offset = 0;
+    let total = 0;
+    do {
+      const page = await spotifyRequest("playlists/" + playlistId + "/items?limit=100&offset=" + offset, token, market);
+      const items = page.items || [];
+      total = Number(page.total || 0);
+      for (const entry of items) {
+        const item = entry.item || entry.track || null;
+        if (!item || item.type !== "track" || item.is_local) continue;
+        const albumDate = String(item.album?.release_date || "");
+        const releaseYear = Number(albumDate.slice(0, 4));
+        if (!Number.isInteger(releaseYear) || releaseYear < range[0] || releaseYear > range[1]) continue;
+        const artists = (item.artists || []).map(artist => artist.name).filter(Boolean);
+        if (!item.name || !artists.length) continue;
+        const key = item.id || simpleMusicText(item.name + " " + artists.join(" "));
+        if (!tracks.has(key)) tracks.set(key, {
+          title: item.name,
+          artists,
+          year: releaseYear,
+          album: item.album?.name || "",
+          spotifyUrl: item.external_urls?.spotify || "",
+          playlistId
+        });
+      }
+      offset += items.length;
+    } while (offset < total && offset < 200 && tracks.size < 40);
+    if (tracks.size >= 40) break;
+  }
+  const spotifyTracks = [...tracks.values()].slice(0, 12);
+  const results = [];
+  for (const track of spotifyTracks) {
+    const playlist = playlists.find(item => item.id === track.playlistId);
+    const youtube = await findSpotifyTrackOnYouTube(track, env).catch(error => {
+      console.error("YouTube match failed:", error.message);
+      return null;
+    });
+    results.push({
+      ...track,
+      country,
+      decade,
+      spotifyPlaylist: playlist?.name || "",
+      spotifyPlaylistUrl: playlist?.url || "",
+      youtube
+    });
+  }
+  return {
+    status:"success",
+    country,
+    decade,
+    googleQuery:query,
+    playlists,
+    spotifyTracksRead:tracks.size,
+    checked:results.length,
+    found:results.filter(item => item.youtube).length,
+    tracks:results
+  };
+}
+
 async function importPlaylistSearch({queries, year, mode, country, continent}, env) {
   if (!env.YOUTUBE_API_KEY) throw new Error("Chiave YouTube API non configurata.");
   const playlistMap = new Map();
@@ -391,6 +617,18 @@ export default {
       for (let i = 0; i < Math.max(a.length, b.length); i++) mismatch |= (a[i] || 0) ^ (b[i] || 0);
       if (!expected || !token || mismatch !== 0) {
         return Response.json({status:"error", message:"Accesso non autorizzato."}, {status:401});
+      }
+
+      if (url.pathname === "/api/admin/spotify-discover" && request.method === "POST") {
+        try {
+          const body = await request.json();
+          const decade = String(body.decade || "");
+          const country = String(body.country || "").trim();
+          const result = await discoverFromSpotify({decade,country}, env);
+          return Response.json(result);
+        } catch (error) {
+          return Response.json({status:"error",message:error.message || "Ricerca Spotify non riuscita."},{status:502});
+        }
       }
 
       if (url.pathname === "/api/admin/manual-tracks" && request.method === "GET") {
