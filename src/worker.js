@@ -389,6 +389,7 @@ async function discoverFromApple({decade, country, mode = "national", continent,
   if (!env.YOUTUBE_API_KEY) throw new Error("Chiave YouTube API non configurata.");
 
   const countryTerms = {
+    Fiji:["George Fiji Veikoso","Laisa Vulakoro","Black Rose","Rosiloa","Fijian music"],
     Italy:["Italian music","musica italiana"],Brazil:["Brazilian music","musica brasileira"],
     Japan:["Japanese music"],France:["French music","chanson française"],
     Germany:["German music"],India:["Indian music"],Mexico:["Mexican music"],
@@ -464,7 +465,7 @@ async function discoverFromApple({decade, country, mode = "national", continent,
   }
   return {
     status:"success",country:country || null,continent:continent || null,decade,mode,
-    appleTracksFound:found.size,checked:Math.min(found.size,30),found:tracks.length,tracks
+    appleTracksFound:found.size,checked:Math.min(found.size,40),found:tracks.length,tracks
   };
 }
 
@@ -825,7 +826,7 @@ async function discoverFromAppleCached({decade,country,mode,continent,appleResul
   if (cached) return cached.json();
 
   const result = await discoverFromApple({decade,country,mode,continent,appleResults},env);
-  if (result?.tracks?.length) {
+  if (result?.status === "success") {
     await cache.put(cacheKey,new Response(JSON.stringify(result),{
       headers:{"Content-Type":"application/json","Cache-Control":"public, max-age=21600"}
     }));
