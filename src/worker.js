@@ -261,7 +261,7 @@ async function discoverFromSpotify({decade, country}, env) {
   if (!env.YOUTUBE_API_KEY) throw new Error("Chiave YouTube API non configurata.");
   const market = spotifyCountryCode(country);
   const decadeLabel = Math.floor(range[0] / 10) * 10 + "s";
-  const localSearchTerms = {Brazil:"Brazilian music musica brasileira",Italy:"Italian music musica italiana",Japan:"Japanese music",France:"French music",Germany:"German music",India:"Indian music",Mexico:"Mexican music",Argentina:"Argentine music musica argentina",Nigeria:"Nigerian music",South Korea:"Korean music"};
+  const localSearchTerms = {Brazil:"Brazilian music musica brasileira",Italy:"Italian music musica italiana",Japan:"Japanese music",France:"French music",Germany:"German music",India:"Indian music",Mexico:"Mexican music","South Korea":"Korean music",Argentina:"Argentine music musica argentina",Nigeria:"Nigerian music"}
   const query = (localSearchTerms[country] || country + " music") + " " + decadeLabel + " Spotify playlist";
   const googleUrl = "https://www.google.com/search?q=" + encodeURIComponent(query + " site:open.spotify.com/playlist") + "&num=10";
   const googleMarkdown = await browserMarkdown(googleUrl, env);
