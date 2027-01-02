@@ -1,6 +1,6 @@
 document.addEventListener("DOMContentLoaded", () => {
   const $ = (selector) => document.querySelector(selector);
-  const yearDisplay = $(".year"), playerFrame = $("#youtube-player");
+  const yearDisplay = $(".year"), placeDisplay = $(".place"), playerFrame = $("#youtube-player");
   const titleDisplay = $(".track-title"), detailsDisplay = $(".track-details");
   const yearSelector = $("#year-select"), modeSelector = $("#radio-mode");
   const countrySelector = $("#country-select"), continentSelector = $("#continent-select");
@@ -21,6 +21,12 @@ document.addEventListener("DOMContentLoaded", () => {
     ar:{subtitle:"موسيقى تتجاوز الحدود والزمن",decade:"اختر عقداً زمنياً",radioMode:"وضع الراديو",world:"راديو عالمي",continental:"راديو القارات",national:"راديو وطني",continent:"القارة",country:"الدولة",chooseContinent:"اختر قارة",chooseCountry:"اختر دولة",tuneIn:"ابدأ الاستماع",selectionNote:"اختر العقد الزمني ووضع الراديو، ثم اضغط «ابدأ الاستماع» لتطبيق اختيارك.",previous:"السابق",play:"تشغيل",next:"التالي",footer:"رحلة مفتوحة عبر موسيقى العالم",chooseYearRadio:"اختر الفترة والراديو",waiting:"عالم من الموسيقى بانتظارك",darkMode:"الوضع الداكن",lightMode:"الوضع الفاتح",searching:"جارٍ البحث في موسيقى العالم…",building:"جارٍ إعداد محطتك",noApproved:"لا توجد مقطوعات معتمدة بعد",noApprovedDetail:"لا توجد مقطوعات معتمدة لهذه الفترة والمنطقة.",radioUnavailable:"الراديو غير متاح",chooseCountryTitle:"اختر دولة",selectCountry:"يرجى اختيار دولة قبل بدء الاستماع.",chooseContinentTitle:"اختر قارة",selectContinent:"يرجى اختيار قارة قبل بدء الاستماع.",videoUnavailable:"الفيديو غير متاح",playbackError:"خطأ في تشغيل YouTube",movingNext:"الانتقال إلى المقطوعة التالية…",searchNext:"جارٍ البحث عن المقطوعة التالية…",findingNew:"البحث عن موسيقى جديدة",noMore:"لا توجد مقطوعات معتمدة أخرى",noMoreDetail:"لا توجد مقطوعات أخرى لهذه الفترة والمنطقة.",couldNotFind:"تعذر العثور على المقطوعة التالية",tracksFound:"مقطوعات تم العثور عليها"},
     ru:{subtitle:"Музыка вне границ и времени",decade:"ВЫБЕРИТЕ ДЕСЯТИЛЕТИЕ",radioMode:"РЕЖИМ РАДИО",world:"МИРОВОЕ РАДИО",continental:"КОНТИНЕНТАЛЬНОЕ РАДИО",national:"НАЦИОНАЛЬНОЕ РАДИО",continent:"КОНТИНЕНТ",country:"СТРАНА",chooseContinent:"Выберите континент",chooseCountry:"Выберите страну",tuneIn:"НАСТРОИТЬ",selectionNote:"Выберите десятилетие и режим радио, затем нажмите «НАСТРОИТЬ», чтобы применить выбор.",previous:"НАЗАД",play:"ВОСПРОИЗВЕСТИ",next:"ДАЛЕЕ",footer:"ОТКРЫТОЕ ПУТЕШЕСТВИЕ ПО МУЗЫКЕ МИРА",chooseYearRadio:"Выберите период и радио",waiting:"МИР МУЗЫКИ ЖДЁТ ВАС",darkMode:"ТЁМНАЯ ТЕМА",lightMode:"СВЕТЛАЯ ТЕМА",searching:"Поиск музыки со всего мира…",building:"Подготовка вашего радио",noApproved:"Нет одобренных композиций",noApprovedDetail:"В архиве нет одобренных композиций для этого периода и региона.",radioUnavailable:"Радио недоступно",chooseCountryTitle:"Выберите страну",selectCountry:"Выберите страну перед настройкой радио.",chooseContinentTitle:"Выберите континент",selectContinent:"Выберите континент перед настройкой радио.",videoUnavailable:"Видео недоступно",playbackError:"Ошибка воспроизведения YouTube",movingNext:"Переход к следующей композиции…",searchNext:"Поиск следующей композиции…",findingNew:"Поиск новой музыки",noMore:"Больше нет одобренных композиций",noMoreDetail:"Для этого периода и региона больше нет одобренных композиций.",couldNotFind:"Не удалось найти следующую композицию",tracksFound:"найдено композиций"}
   };
+  const visitorMessages = {"en":["No music found","No matching music was found for this selection. Try another decade or region.","No more tracks found","There are no more tracks for this selection right now."],"it":["Nessun brano trovato","Non ho trovato brani per questa selezione. Prova un altro decennio o un'altra regione.","Nessun altro brano trovato","Non ci sono altri brani per questa selezione al momento."],"pt":["Nenhuma música encontrada","Não foi encontrada música para esta seleção. Tente outra década ou região.","Não há mais faixas","Não há outras faixas para esta seleção no momento."],"es":["No se encontró música","No se encontró música para esta selección. Prueba otra década o región.","No hay más canciones","No hay más canciones para esta selección en este momento."],"fr":["Aucune musique trouvée","Aucune musique n’a été trouvée pour cette sélection. Essayez une autre décennie ou région.","Plus aucun titre trouvé","Il n’y a pas d’autre titre pour cette sélection pour le moment."],"de":["Keine Musik gefunden","Für diese Auswahl wurde keine Musik gefunden. Versuche ein anderes Jahrzehnt oder eine andere Region.","Keine weiteren Titel gefunden","Für diese Auswahl gibt es momentan keine weiteren Titel."],"ja":["曲が見つかりません","この選択に一致する曲が見つかりません。年代または地域を変更してください。","次の曲がありません","この選択に該当する曲は他にありません。"],"zh":["未找到音乐","未找到符合此选择的音乐。请尝试其他年代或地区。","没有更多曲目","此选择目前没有其他曲目。"],"ar":["لم يتم العثور على موسيقى","لم يتم العثور على موسيقى لهذا الاختيار. جرّب عقداً أو منطقة أخرى.","لا توجد مقطوعات أخرى","لا توجد مقطوعات أخرى لهذا الاختيار حالياً."],"ru":["Музыка не найдена","Для этого выбора музыка не найдена. Попробуйте другое десятилетие или регион.","Больше нет композиций","Для этого выбора больше нет композиций."]};
+  for (const [language,values] of Object.entries(visitorMessages)) {
+    if (!translations[language]) continue;
+    ["noApproved","noApprovedDetail","noMore","noMoreDetail"].forEach((key,index)=>translations[language][key]=values[index]);
+  }
+
   const countryLanguages = {};
   const assignCountries = (codes, language) => codes.split(" ").forEach(code => countryLanguages[code] = language);
   assignCountries("IT SM VA", "it");
@@ -112,6 +118,15 @@ document.addEventListener("DOMContentLoaded", () => {
     countryGroup.hidden=selectedMode!=="national";
     continentGroup.hidden=selectedMode!=="continental";
   }
+  function updateSelectionHeading(){
+    const selectedDecade=(yearSelector.value||"1980-1989").split("-").map(Number);
+    yearDisplay.textContent=selectedDecade[0]+"–"+selectedDecade[1];
+    const selectedMode=modeSelector.value;
+    const place=selectedMode==="national"?countrySelector.value.trim():
+      selectedMode==="continental"?continentSelector.value.trim():"";
+    placeDisplay.textContent=place;
+    placeDisplay.hidden=!place;
+  }
   function saveSession(){localStorage.setItem(STORAGE_KEY,JSON.stringify({year,mode,country,continent,tracks,currentIndex}));}
   function showMessage(title,detail){titleDisplay.textContent=title;detailsDisplay.textContent=detail;}
 
@@ -152,7 +167,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const track=tracks[index];if(!track||!track.videoId){setPlayerVisible(false);return;}
     setPlayerVisible(true);
     currentIndex=index;yearDisplay.textContent=year+"–"+endYear;titleDisplay.textContent=track.title;
-    detailsDisplay.textContent=[track.channel,country||continent||t(mode),year+"–"+endYear,track.source==="apple_youtube"?"Apple · YouTube" : track.source==="spotify_apple_youtube"?"Spotify · Apple · YouTube":track.source==="manual"?"Archivio":"Ricerca automatica"].filter(Boolean).join(" · ");
+    detailsDisplay.textContent=[track.channel,country||continent||t(mode),year+"–"+endYear].filter(Boolean).join(" · ");
     updateMediaSession(track, autoplay ? "playing" : "paused");
     pendingVideo={index,autoplay};
     if(ytReady&&ytPlayer){
@@ -193,7 +208,7 @@ document.addEventListener("DOMContentLoaded", () => {
               currentIndex=playlistIndex;
               const track=tracks[currentIndex];
               titleDisplay.textContent=track.title;
-              detailsDisplay.textContent=[track.channel,country||continent||t(mode),year+"–"+endYear,track.source==="apple_youtube"?"Apple · YouTube" : track.source==="spotify_apple_youtube"?"Spotify · Apple · YouTube":track.source==="manual"?"Archivio":"Ricerca automatica"].filter(Boolean).join(" · ");
+              detailsDisplay.textContent=[track.channel,country||continent||t(mode),year+"–"+endYear].filter(Boolean).join(" · ");
               saveSession();
             }
             updateMediaSession(tracks[currentIndex], "playing");
@@ -235,29 +250,89 @@ document.addEventListener("DOMContentLoaded", () => {
     const params=new URLSearchParams({year:String(year),endYear:String(endYear),mode,...(country?{country}:{}),...(continent?{continent}:{})});
     if(exclude.length)params.set("exclude",exclude.join(","));return params;
   }
-  async function fetchAppleResults() {
-    const decadeLabel = Math.floor(year / 10) + "s";
-    const terms = mode === "national" ? [country + " music " + decadeLabel] :
-      mode === "continental" ? [continent + " music " + decadeLabel] :
-      ["world music " + decadeLabel, "international music " + decadeLabel];
-    const storefront = mode === "national" ? ({
-      Australia:"au",Italy:"it",France:"fr",Germany:"de",Japan:"jp",Brazil:"br",
-      "United Kingdom":"gb","United States":"us",Spain:"es",Canada:"ca",India:"in"
-    }[country] || "us") : "us";
-    const responses = await Promise.all(terms.map(async term => {
-      const url = new URL("https://itunes.apple.com/search");
-      url.searchParams.set("term",term);
+  let appleResultsCacheKey="", appleResultsCache=null;
+  function appleStorefrontForCountry(name){
+    const overrides={"United Kingdom":"gb","United States":"us","South Korea":"kr","Czechia":"cz","Ivory Coast":"ci","Taiwan":"tw","Russia":"ru","Vietnam":"vn","Bolivia":"bo","Venezuela":"ve","Iran":"ir","Syria":"sy"};
+    if(overrides[name])return overrides[name];
+    try{
+      const names=new Intl.DisplayNames(["en"],{type:"region"});
+      for(let a=65;a<=90;a++)for(let b=65;b<=90;b++){
+        const code=String.fromCharCode(a,b);
+        if(names.of(code)?.toLowerCase()===String(name).toLowerCase())return code.toLowerCase();
+      }
+    }catch(_){}
+    return "us";
+  }
+  async function fetchAppleResults(){
+    const cacheKey=[year,endYear,mode,country,continent].join("|");
+    if(cacheKey===appleResultsCacheKey&&Array.isArray(appleResultsCache))return appleResultsCache;
+    const decadeLabel=Math.floor(year/10)+"s";
+    const localTerms={
+      Italy:["Italian music","musica italiana","canzoni italiane"],
+      Brazil:["Brazilian music","musica brasileira","MPB"],
+      Japan:["Japanese music","日本の音楽"],
+      France:["French music","chanson française"],
+      Germany:["German music","deutsche Musik"],
+      India:["Indian music","Hindi film music"],
+      Mexico:["Mexican music","música mexicana"],
+      "South Korea":["Korean music","K-pop"],
+      Argentina:["Argentine music","música argentina"],
+      Nigeria:["Nigerian music","Afrobeats"],
+      Jamaica:["Jamaican music","reggae"],
+      Australia:["Australian music"],
+      "United Kingdom":["British music","UK pop"],
+      "United States":["American music","US pop"],
+      Spain:["Spanish music","música española"],
+      Portugal:["Portuguese music","música portuguesa"],
+      Greece:["Greek music","ελληνική μουσική"],
+      Turkey:["Turkish music","Türkçe müzik"],
+      Ireland:["Irish music"],
+      Cuba:["Cuban music","música cubana"],
+      Colombia:["Colombian music","música colombiana"],
+      Chile:["Chilean music","música chilena"],
+      Peru:["Peruvian music","música peruana"],
+      "South Africa":["South African music"],
+      Egypt:["Egyptian music","الموسيقى المصرية"],
+      Morocco:["Moroccan music","الموسيقى المغربية"],
+      Senegal:["Senegalese music"],
+      Ethiopia:["Ethiopian music"],
+      Indonesia:["Indonesian music"],
+      Philippines:["Filipino music"],
+      China:["Chinese music"],
+      Russia:["Russian music","русская музыка"]
+    };
+    const regionalTerms={
+      Africa:["African music","Afropop","African popular music"],
+      Asia:["Asian music","Asian pop","music from Asia"],
+      Europe:["European music","European pop","music from Europe"],
+      "North America":["North American music","Caribbean music","American popular music"],
+      "South America":["Latin American music","South American music","música latinoamericana"],
+      Oceania:["Oceanian music","Australian and Pacific music"]
+    };
+    const terms=mode==="national"?(localTerms[country]||[country+" music",country+" songs"]):
+      mode==="continental"?(regionalTerms[continent]||[continent+" music",continent+" songs"]):
+      ["world music","international music","global pop music"];
+    const storefront=mode==="national"?appleStorefrontForCountry(country):"us";
+    const responses=await Promise.allSettled(terms.map(async term=>{
+      const url=new URL("https://itunes.apple.com/search");
+      url.searchParams.set("term",term+" "+decadeLabel);
       url.searchParams.set("country",storefront);
       url.searchParams.set("media","music");
       url.searchParams.set("entity","song");
       url.searchParams.set("limit","50");
-      const response = await fetch(url.toString(),{headers:{"Accept":"application/json"}});
-      if(!response.ok) throw new Error("Apple Search API HTTP "+response.status);
+      const response=await fetch(url.toString(),{headers:{"Accept":"application/json"}});
+      if(!response.ok)throw new Error("catalogue request failed");
       return response.json();
     }));
-    const unique = new Map();
-    for(const result of responses) for(const item of result.results||[]) if(item.trackId) unique.set(item.trackId,item);
-    return [...unique.values()];
+    const successful=responses.filter(item=>item.status==="fulfilled");
+    if(!successful.length)throw new Error("catalogue search unavailable");
+    const unique=new Map();
+    for(const response of successful)for(const item of response.value.results||[]){
+      if(item.trackId)unique.set(item.trackId,item);
+    }
+    appleResultsCacheKey=cacheKey;
+    appleResultsCache=[...unique.values()];
+    return appleResultsCache;
   }
   async function startSession(){
     const run=++sessionRun;
@@ -276,13 +351,13 @@ document.addEventListener("DOMContentLoaded", () => {
       tracks=(data.tracks||[]).filter(track=>track&&track.videoId);
       if(!tracks.length){
         setPlayerVisible(false);
-        showMessage(t("noApproved"),data.discoveryError||t("noApprovedDetail"));
+        showMessage(t("noApproved"),t("noApprovedDetail"));
         return;
       }
       renderTrack(0);
       if(tracks.length<10)detailsDisplay.textContent+=" · "+tracks.length+" "+t("tracksFound");
-      if(data.discoveryError)detailsDisplay.textContent+=" · Ricerca automatica non disponibile: "+data.discoveryError;
-    }catch(error){if(run===sessionRun){setPlayerVisible(false);showMessage(t("radioUnavailable"),error.message);}}
+
+    }catch(_){if(run===sessionRun){setPlayerVisible(false);showMessage(t("radioUnavailable"),locale==="it"?"La ricerca musicale non è al momento disponibile. Riprova tra poco.":"Music search is temporarily unavailable. Please try again shortly.");}}
     finally{if(run===sessionRun)loading=false;}
   }
   async function nextTrack(){
@@ -297,12 +372,12 @@ document.addEventListener("DOMContentLoaded", () => {
       if(run!==sessionRun)return;
       if(!response.ok||data.status!=="success")throw new Error(data.message||"Next track failed");
       const batch=(data.tracks||[]).filter(item=>item&&item.videoId);
-      if(!batch.length){showMessage(t("noMore"),data.discoveryError||t("noMoreDetail"));return;}
+      if(!batch.length){showMessage(t("noMore"),t("noMoreDetail"));return;}
       const known=new Set(tracks.map(item=>item.videoId));
       const fresh=batch.filter(item=>!known.has(item.videoId));
       if(!fresh.length){showMessage(t("noMore"),t("noMoreDetail"));return;}
       tracks.push(...fresh);renderTrack(tracks.length-fresh.length,true);
-    }catch(error){if(run===sessionRun)showMessage(t("couldNotFind"),error.message);}
+    }catch(_){if(run===sessionRun)showMessage(t("couldNotFind"),locale==="it"?"Non riesco a trovare un altro brano in questo momento. Riprova tra poco.":"I could not find another track right now. Please try again shortly.");}
     finally{if(run===sessionRun)loading=false;}
   }
   $("#previous-track").addEventListener("click",()=>{if(currentIndex>0)renderTrack(currentIndex-1);});
@@ -312,7 +387,10 @@ document.addEventListener("DOMContentLoaded", () => {
     else renderTrack(currentIndex,true);
   });
   $("#next-track").addEventListener("click",nextTrack);
-  modeSelector.addEventListener("change",updateSelectors);
+  modeSelector.addEventListener("change",()=>{updateSelectors();updateSelectionHeading();});
+  yearSelector.addEventListener("change",updateSelectionHeading);
+  countrySelector.addEventListener("change",updateSelectionHeading);
+  continentSelector.addEventListener("change",updateSelectionHeading);
   $("#tune-in").addEventListener("click",()=>{
     const selectedDecade=yearSelector.value.split("-").map(Number);
     const selectedMode=modeSelector.value;
@@ -325,6 +403,7 @@ document.addEventListener("DOMContentLoaded", () => {
     startSession();
   });
   updateSelectors();
-  // Selector changes remain pending until the visitor presses TUNE IN.
-  detectLocale().finally(()=>startSession());
+  updateSelectionHeading();
+  // Search begins only after the visitor confirms the selection.
+  detectLocale();
 });
