@@ -1316,11 +1316,23 @@ export default {
         if(mode==="continental"&&!continent) return Response.json({status:"error",message:"Seleziona un continente."},{status:400});
         if(url.searchParams.has("exclude")) exclude=url.searchParams.get("exclude").split(",").filter(Boolean).slice(0,100);
         const result=await getRadioTracks({year,endYear,mode,country,continent,exclude,count,appleResults},env);
+        const publicTracks=(result.tracks||[]).map(track=>({
+          videoId:track.videoId,
+          title:track.title,
+          channel:track.channel,
+          year:track.year,
+          endYear:track.endYear,
+          mode:track.mode,
+          country:track.country||null,
+          continent:track.continent||null,
+          url:track.url||("https://www.youtube.com/watch?v="+track.videoId),
+          durationSeconds:track.durationSeconds||null,
+          thumbnail:track.thumbnail||null
+        }));
         return Response.json({
           status:"success",year,endYear,mode,country:country||null,continent:continent||null,
-          source:"apple_youtube_plus_manual",returned:result.tracks.length,
-          automaticFound:result.automaticFound,
-          tracks:result.tracks
+          returned:publicTracks.length,
+          tracks:publicTracks
         });
       }catch(error){
         console.error("Radio session failed:",error.message);
