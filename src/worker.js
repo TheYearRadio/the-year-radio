@@ -264,7 +264,9 @@ function hasAIDisclosure(text = "") {
 
 async function findSpotifyTrackOnYouTube(track, env) {
   const artists = (track.artists || []).join(", ");
-  const query = '"' + track.title + '" "' + artists + '" official audio';
+  // Broader query helps discover older and regional catalogue entries.
+  // Strict title, artist, duration, availability and AI-text checks still apply below.
+  const query = track.title + " " + artists;
   const items = await searchCandidates(query, env);
   if (!items.length) return null;
   const ids = [...new Set(items.map(item => item.id?.videoId).filter(Boolean))].slice(0, 25);
@@ -1317,11 +1319,12 @@ export default {
         return Response.json({
           status:"success",year,endYear,mode,country:country||null,continent:continent||null,
           source:"apple_youtube_plus_manual",returned:result.tracks.length,
-          automaticFound:result.automaticFound,discoveryError:result.discoveryError,
+          automaticFound:result.automaticFound,
           tracks:result.tracks
         });
       }catch(error){
-        return Response.json({status:"error",message:error.message||"Impossibile caricare i brani della radio."},{status:502});
+        console.error("Radio session failed:",error.message);
+        return Response.json({status:"error",message:"La ricerca musicale non è momentaneamente disponibile."},{status:502});
       }
     }
 
