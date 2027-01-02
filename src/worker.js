@@ -42,24 +42,25 @@ function scoreTrack(item, year, terms) {
   return Math.max(0, Math.min(100, score));
 }
 
-function makeQueries({year, mode, country, continent}) {
+function makeQueries({year, endYear, mode, country, continent}) {
+  const period = `${year}-${endYear}`;
   if (mode === "national") {
     if (!country) throw new Error("Per NATIONAL RADIO serve il nome del paese.");
     return [
-      `${country} popular music singles ${year} original song`,
-      `${country} ${year} pop rock soul local music single`
+      `${country} original songs and singles released ${period}`,
+      `${country} local pop rock soul folk music ${period}`
     ];
   }
   if (mode === "continental") {
     if (!continent) throw new Error("Per CONTINENTAL RADIO serve il continente.");
     return [
-      `${continent} music singles ${year} popular local songs`,
-      `${continent} ${year} pop rock soul folk music original song`
+      `${continent} original songs and singles released ${period}`,
+      `${continent} local pop rock soul folk music ${period}`
     ];
   }
   return [
-    `world music international hits and local songs ${year} original single`,
-    `popular music around the world ${year} regional local songs`
+    `world music international and local original songs released ${period}`,
+    `regional music around the world original singles ${period}`
   ];
 }
 
@@ -234,18 +235,16 @@ async function fetchManualVideos(ids, env) {
   return found;
 }
 
-async function enrichCandidates(items, year, terms, env) {
+async function enrichCandidates(items, year, endYear, terms, env) {
   const unique = [...new Map(items
     .filter(item => item.id?.videoId)
     .map(item => [item.id.videoId, item])).values()];
-
   if (!unique.length) return [];
 
   const detailsUrl = new URL("https://www.googleapis.com/youtube/v3/videos");
   detailsUrl.searchParams.set("part", "contentDetails,status");
   detailsUrl.searchParams.set("id", unique.map(item => item.id.videoId).join(","));
   detailsUrl.searchParams.set("key", env.YOUTUBE_API_KEY);
-
   const response = await fetch(detailsUrl);
   if (!response.ok) throw new Error(`YouTube video details error ${response.status}`);
   const data = await response.json();
@@ -261,16 +260,19 @@ async function enrichCandidates(items, year, terms, env) {
       videoId: id,
       title: snippet.title || "Unknown title",
       channel: snippet.channelTitle || "",
+      channelId: snippet.channelId || null,
       publishedAt: snippet.publishedAt || null,
       description: snippet.description || "",
       releaseYear: extractReleaseYear(snippet.title || "", snippet.description || ""),
+      decadeStart: Math.floor((extractReleaseYear(snippet.title || "", snippet.description || "") || 0) / 10) * 10,
       thumbnail: snippet.thumbnails?.medium?.url || null,
       durationSeconds,
       score,
       url: `https://www.youtube.com/watch?v=${id}`
     };
   }).filter(track =>
-    track.releaseYear === year &&
+    track.releaseYear !== null &&
+    track.releaseYear >= year && track.releaseYear <= endYear &&
     track.durationSeconds >= 90 &&
     track.durationSeconds <= 600 &&
     details.get(track.videoId)?.status?.embeddable !== false &&
@@ -293,39 +295,82 @@ async function getApprovedTracks({year,endYear=year,mode,country,continent,exclu
  return (result.results||[]).map(t=>({videoId:t.video_id,title:t.title,channel:t.artist||t.channel||"Artista non indicato",year:t.decade_start,endYear:t.decade_end,mode,country:t.country,continent:t.continent,url:t.video_url,durationSeconds:t.duration_seconds}));
 }
 
-async function discover({year, mode, country, continent, exclude = [], count = 10}, env) {
+function countryFromChannelCode(code) {
+  const region = String(code || "").trim().toUpperCase();
+  if (!/^[A-Z]{2}$/.test(region)) return null;
+  const aliases = {KR:"South Korea",KP:"North Korea",CZ:"Czechia",CI:"Ivory Coast",CD:"Democratic Republic of the Congo",CG:"Republic of the Congo",TZ:"Tanzania",BO:"Bolivia",VE:"Venezuela",MD:"Moldova",VN:"Vietnam",IR:"Iran",SY:"Syria",LA:"Laos",BN:"Brunei",CV:"Cabo Verde",SZ:"Eswatini",FM:"Micronesia",MH:"Marshall Islands",TL:"Timor-Leste",RU:"Russia",PS:"Palestine",TW:"Taiwan",GB:"United Kingdom",US:"United States"};
+  let country = aliases[region] || null;
+  if (!country) {
+    try { country = new Intl.DisplayNames(["en"], {type:"region"}).of(region); } catch (_) {}
+  }
+  return continentForCountry(country) ? country : null;
+}
+
+async function addChannelCountries(tracks, env) {
+  const ids = [...new Set(tracks.map(track => track.channelId).filter(Boolean))];
+  const countries = new Map();
+  for (let start=0; start<ids.length; start+=50) {
+    const data = await youtubeApi("channels", {part:"snippet", id:ids.slice(start,start+50).join(",")}, env);
+    for (const channel of data.items || []) {
+      const country = countryFromChannelCode(channel.snippet?.country);
+      if (country) countries.set(channel.id, country);
+    }
+  }
+  return tracks.map(track => {
+    const country = countries.get(track.channelId) || null;
+    return {...track, country, continent:country ? continentForCountry(country) : null,
+      countryBasis:"youtube_channel_profile"};
+  });
+}
+
+async function discover({year, endYear=year+9, mode, country, continent, exclude = [], count = 10}, env) {
   if (!env.YOUTUBE_API_KEY) throw new Error("Chiave YouTube API non configurata.");
-  const queries = makeQueries({year, mode, country, continent});
+  const queries = makeQueries({year, endYear, mode, country, continent});
   const results = await Promise.all(queries.map(query => searchCandidates(query, env)));
   const all = results.flat();
   const terms = [country, continent].filter(Boolean);
-  const candidates = await enrichCandidates(all, year, terms, env);
+  const candidates = await enrichCandidates(all, year, endYear, terms, env);
+  const classified = await addChannelCountries(candidates, env);
   const excluded = new Set(exclude);
-  const available = candidates
-    .filter(track => !excluded.has(track.videoId))
-    .sort((a, b) => b.score - a.score);
+  const available = classified.filter(track =>
+    !excluded.has(track.videoId) && track.country && track.continent &&
+    (mode !== "national" || track.country.toLowerCase() === country.toLowerCase()) &&
+    (mode !== "continental" || track.continent.toLowerCase() === continent.toLowerCase())
+  ).sort((a,b)=>b.score-a.score);
 
   const selected = [];
   const seenChannels = new Set();
   for (const track of available) {
     if (selected.length >= count) break;
-    const channelKey = cleanText(track.channel);
-    if (seenChannels.has(channelKey) && available.length > count + 3) continue;
-    selected.push(track);
-    seenChannels.add(channelKey);
+    if (seenChannels.has(track.channelId) && available.length > count + 3) continue;
+    selected.push({...track, year:track.decadeStart, endYear:track.decadeStart+9,
+      mode, source:"automatic"});
+    seenChannels.add(track.channelId);
   }
+  return {status:"success",year,endYear,mode,country:country||null,continent:continent||null,
+    queries,searched:all.length,returned:selected.length,tracks:selected};
+}
 
-  return {
-    status: "success",
-    year,
-    mode,
-    country: country || null,
-    continent: continent || null,
-    queries,
-    searched: all.length,
-    returned: selected.length,
-    tracks: selected
-  };
+function shuffleTracks(tracks) {
+  const result=[...tracks];
+  for(let i=result.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[result[i],result[j]]=[result[j],result[i]];}
+  return result;
+}
+
+async function getRadioTracks({year,endYear,mode,country,continent,exclude=[],count=10},env) {
+  const [manual, automaticResult] = await Promise.all([
+    getApprovedTracks({year,endYear,mode,country,continent,exclude,count:10},env),
+    env.YOUTUBE_API_KEY
+      ? discover({year,endYear,mode,country,continent,exclude,count:10},env).catch(error => {
+          console.error("Automatic discovery unavailable:",error.message);
+          return {tracks:[]};
+        })
+      : Promise.resolve({tracks:[]})
+  ]);
+  const manualTracks=manual.map(track=>({...track,source:"manual"}));
+  const seen=new Set(manualTracks.map(track=>track.videoId));
+  const automatic=(automaticResult.tracks||[]).filter(track=>!seen.has(track.videoId));
+  return shuffleTracks([...manualTracks,...automatic]).slice(0,Math.max(1,Math.min(10,Number(count)||10)));
 }
 
 export default {
@@ -777,22 +822,22 @@ export default {
 
     if (url.pathname === "/api/youtube/session" || url.pathname === "/api/youtube/next") {
       const year=Number(url.searchParams.get("year"));
-      const endYear=Number(url.searchParams.get("endYear")||year);
+      const endYear=Number(url.searchParams.get("endYear")||year+9);
       const mode=(url.searchParams.get("mode")||"world").toLowerCase();
       const country=(url.searchParams.get("country")||"").trim();
       const continent=(url.searchParams.get("continent")||"").trim();
-      const count=url.pathname.endsWith("/next")?1:10;
+      const count=10;
       let exclude=[];
       try{
-        if(!Number.isInteger(year)||!Number.isInteger(endYear)||year<1970||endYear<year||endYear>2027) return Response.json({status:"error",message:"Decennio non valido."},{status:400});
+        if(!Number.isInteger(year)||!Number.isInteger(endYear)||year<1970||endYear<year||endYear>2027||endYear-year>9) return Response.json({status:"error",message:"Decennio non valido."},{status:400});
         if(!["world","continental","national"].includes(mode)) return Response.json({status:"error",message:"Modalità radio non valida."},{status:400});
         if(mode==="national"&&!country) return Response.json({status:"error",message:"Seleziona un paese."},{status:400});
         if(mode==="continental"&&!continent) return Response.json({status:"error",message:"Seleziona un continente."},{status:400});
         if(url.searchParams.has("exclude")) exclude=url.searchParams.get("exclude").split(",").filter(Boolean).slice(0,100);
-        const tracks=await getApprovedTracks({year,endYear,mode,country,continent,exclude,count},env);
-        return Response.json({status:"success",year,endYear,mode,country:country||null,continent:continent||null,source:"approved_archive",returned:tracks.length,tracks});
+        const tracks=await getRadioTracks({year,endYear,mode,country,continent,exclude,count},env);
+        return Response.json({status:"success",year,endYear,mode,country:country||null,continent:continent||null,source:"mixed_manual_automatic",returned:tracks.length,tracks});
       }catch(error){
-        return Response.json({status:"error",message:error.message||"Impossibile caricare i brani approvati dall'archivio."},{status:502});
+        return Response.json({status:"error",message:error.message||"Impossibile caricare i brani della radio."},{status:502});
       }
     }
 
