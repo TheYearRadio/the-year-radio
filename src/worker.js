@@ -850,7 +850,7 @@ export default {
       }
       try {
         const items = await searchCandidates(`${query} ${year}`, env);
-        const tracks = await enrichCandidates(items, year, [query], env);
+        const tracks = await enrichCandidates(items, year, year, [query], env);
         return Response.json({status: "success", year, query, searched: items.length, returned: tracks.length, tracks});
       } catch (error) {
         return Response.json({status: "error", message: error.message}, {status: 502});
