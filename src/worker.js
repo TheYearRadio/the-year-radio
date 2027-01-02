@@ -349,6 +349,82 @@ async function verifyAppleTrack(track, countryCode, range) {
   };
 }
 
+async function discoverFromApple({decade, country, mode = "national", continent}, env) {
+  const range = VALID_DECADES[decade];
+  if (!range) throw new Error("Seleziona un decennio valido.");
+  if (!env.YOUTUBE_API_KEY) throw new Error("Chiave YouTube API non configurata.");
+
+  const countryTerms = {
+    Italy:["Italian music","musica italiana"],Brazil:["Brazilian music","musica brasileira"],
+    Japan:["Japanese music"],France:["French music","chanson française"],
+    Germany:["German music"],India:["Indian music"],Mexico:["Mexican music"],
+    "South Korea":["Korean music"],Argentina:["Argentine music","musica argentina"],
+    Nigeria:["Nigerian music"],Jamaica:["Jamaican music"],Australia:["Australian music"],
+    "United Kingdom":["British music"],"United States":["American music"],
+    Spain:["Spanish music","musica española"],Portugal:["Portuguese music"],
+    Greece:["Greek music"],Turkey:["Turkish music"],Ireland:["Irish music"],
+    Cuba:["Cuban music"],Colombia:["Colombian music"],Chile:["Chilean music"],
+    Peru:["Peruvian music"],"South Africa":["South African music"]
+  };
+  const continentTerms = {
+    Africa:["African music"],Asia:["Asian music"],Europe:["European music"],
+    "North America":["North American music"],"South America":["Latin American music"],
+    Oceania:["Oceanian music"]
+  };
+  const terms = mode === "national" ? (countryTerms[country] || [country + " music"]) :
+    mode === "continental" ? (continentTerms[continent] || [continent + " music"]) :
+    ["world music","international music"];
+  const decadeLabel = Math.floor(range[0] / 10) + "s";
+  const storefront = mode === "national" ? (appleStoreCountryCode(country) || "us") : "us";
+  const found = new Map();
+  const failures = [];
+  for (const seed of terms) {
+    const url = new URL("https://itunes.apple.com/search");
+    url.searchParams.set("term", seed + " " + decadeLabel);
+    url.searchParams.set("country", storefront.toLowerCase());
+    url.searchParams.set("media", "music");
+    url.searchParams.set("entity", "song");
+    url.searchParams.set("limit", "50");
+    try {
+      const response = await fetch(url.toString(), {headers:{"Accept":"application/json"}});
+      if (!response.ok) throw new Error("Apple Search API HTTP " + response.status);
+      const data = await response.json();
+      for (const item of data.results || []) {
+        const releaseYear = Number(String(item.releaseDate || "").slice(0,4));
+        if (!item.trackId || !item.trackName || !item.artistName ||
+            !Number.isInteger(releaseYear) || releaseYear < range[0] || releaseYear > range[1]) continue;
+        if (!found.has(item.trackId)) found.set(item.trackId,{
+          title:item.trackName, artists:[item.artistName], year:releaseYear,
+          album:item.collectionName || "", appleUrl:item.trackViewUrl || "",
+          appleTrackId:item.trackId, appleCountry:storefront
+        });
+      }
+    } catch (error) { failures.push(error.message); }
+  }
+  if (!found.size) {
+    throw new Error(failures[0] || "Apple non ha trovato brani verificabili per questo paese e decennio.");
+  }
+
+  const tracks = [];
+  for (const track of [...found.values()].slice(0,30)) {
+    const youtube = await findSpotifyTrackOnYouTube(track, env).catch(error => {
+      console.warn("YouTube match failed:", track.title, error.message);
+      return null;
+    });
+    if (!youtube) continue;
+    tracks.push({
+      ...track, country:country || null, continent:continent || null, decade, mode,
+      apple:{status:"matched",title:track.title,artist:track.artists[0],releaseYear:track.year,url:track.appleUrl},
+      youtube, source:"apple_youtube"
+    });
+    if (tracks.length >= 12) break;
+  }
+  return {
+    status:"success",country:country || null,continent:continent || null,decade,mode,
+    appleTracksFound:found.size,checked:Math.min(found.size,30),found:tracks.length,tracks
+  };
+}
+
 async function discoverFromSpotify({decade, country, mode = "national", continent}, env) {
   const range = VALID_DECADES[decade];
   if (!range) throw new Error("Seleziona un decennio valido.");
@@ -693,39 +769,38 @@ function shuffleTracks(tracks) {
 async function getRadioTracks({year,endYear,mode,country,continent,exclude=[],count=10},env) {
   const decade = String(year) + "-" + String(endYear);
   const excluded = new Set(exclude);
-  const [manual, spotifyResult] = await Promise.all([
+  const [manual, appleResult] = await Promise.all([
     getApprovedTracks({year,endYear,mode,country,continent,exclude,count:10},env),
     env.YOUTUBE_API_KEY
-      ? discoverFromSpotify({decade,country,mode,continent},env).catch(error => {
-          console.error("Spotify/Apple automatic discovery unavailable:",error.message);
+      ? discoverFromApple({decade,country,mode,continent},env).catch(error => {
+          console.error("Apple-first automatic discovery unavailable:",error.message);
           return {tracks:[],error:error.message};
         })
       : Promise.resolve({tracks:[],error:"Chiave YouTube API non configurata."})
   ]);
   const manualTracks=manual.map(track=>({...track,source:"manual"}));
   const seen=new Set([...manualTracks.map(track=>track.videoId),...excluded]);
-  const automatic=(spotifyResult.tracks||[]).filter(item=>item.youtube?.videoId&&!seen.has(item.youtube.videoId))
+  const automatic=(appleResult.tracks||[]).filter(item=>item.youtube?.videoId&&!seen.has(item.youtube.videoId))
     .map(item=>({
       ...item.youtube,
       title:item.youtube.title || item.title,
       channel:item.youtube.channel || (item.artists||[]).join(", "),
-      year:item.year || year,
+      year:item.year,
       endYear,
       decadeStart:year,
       decadeEnd:endYear,
       mode,
       country:country || null,
       continent:continent || null,
-      source:"spotify_apple_youtube",
-      spotifyTitle:item.title,
-      spotifyArtists:item.artists,
-      spotifyPlaylist:item.spotifyPlaylist,
-      spotifyUrl:item.spotifyUrl,
+      source:"apple_youtube",
+      appleTitle:item.title,
+      appleArtists:item.artists,
+      appleUrl:item.appleUrl,
       apple:item.apple
     }));
   return {
     tracks:shuffleTracks([...manualTracks,...automatic]).slice(0,Math.max(1,Math.min(10,Number(count)||10))),
-    discoveryError:spotifyResult.error || null,
+    discoveryError:appleResult.error || null,
     automaticFound:automatic.length
   };
 }
