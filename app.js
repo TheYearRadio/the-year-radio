@@ -226,10 +226,11 @@ document.addEventListener("DOMContentLoaded", () => {
               saveSession();
             }
             updateMediaSession(tracks[currentIndex], "playing");
-          }else if(event.data===YT.PlayerState.PAUSED || event.data===YT.PlayerState.CUED || event.data===YT.PlayerState.ENDED){
+          }else if(event.data===YT.PlayerState.PAUSED || event.data===YT.PlayerState.CUED){
             updatePlaybackControl(false);
             updateMediaSession(tracks[currentIndex], "paused");
           }else if(event.data===YT.PlayerState.ENDED){
+            updatePlaybackControl(false);
             updateMediaSession(tracks[currentIndex], "none");
             const playlistIndex=ytPlayer.getPlaylistIndex();
             const playlistLength=ytPlayer.getPlaylist()?.length||0;
