@@ -266,6 +266,13 @@ document.addEventListener("DOMContentLoaded", () => {
   async function fetchAppleResults(){
     const cacheKey=[year,endYear,mode,country,continent].join("|");
     if(cacheKey===appleResultsCacheKey&&Array.isArray(appleResultsCache))return appleResultsCache;
+    const storageKey="theYearRadioAppleCache:"+cacheKey;
+    try{
+      const cached=JSON.parse(localStorage.getItem(storageKey)||"null");
+      if(cached&&Date.now()-cached.savedAt<6*60*60*1000&&Array.isArray(cached.results)){
+        appleResultsCacheKey=cacheKey;appleResultsCache=cached.results;return appleResultsCache;
+      }
+    }catch(_){}
     const decadeLabel=Math.floor(year/10)+"s";
     const localTerms={
       Italy:["Italian music","musica italiana","canzoni italiane"],
@@ -313,25 +320,33 @@ document.addEventListener("DOMContentLoaded", () => {
       mode==="continental"?(regionalTerms[continent]||[continent+" music",continent+" songs"]):
       ["world music","international music","global pop music"];
     const storefront=mode==="national"?appleStorefrontForCountry(country):"us";
-    const responses=await Promise.allSettled(terms.map(async term=>{
-      const url=new URL("https://itunes.apple.com/search");
-      url.searchParams.set("term",term+" "+decadeLabel);
-      url.searchParams.set("country",storefront);
-      url.searchParams.set("media","music");
-      url.searchParams.set("entity","song");
-      url.searchParams.set("limit","50");
-      const response=await fetch(url.toString(),{headers:{"Accept":"application/json"}});
-      if(!response.ok)throw new Error("catalogue request failed");
-      return response.json();
-    }));
-    const successful=responses.filter(item=>item.status==="fulfilled");
+    const successful=[];
+    // Query Apple sequentially to avoid burst rate-limiting; successful terms are retained.
+    for(const term of terms){
+      try{
+        const url=new URL("https://itunes.apple.com/search");
+        url.searchParams.set("term",term+" "+decadeLabel);
+        url.searchParams.set("country",storefront);
+        url.searchParams.set("media","music");
+        url.searchParams.set("entity","song");
+        url.searchParams.set("limit","50");
+        const response=await fetch(url.toString(),{headers:{"Accept":"application/json"}});
+        if(!response.ok)continue;
+        successful.push(await response.json());
+      }catch(_){}
+    }
     if(!successful.length)throw new Error("catalogue search unavailable");
     const unique=new Map();
-    for(const response of successful)for(const item of response.value.results||[]){
-      if(item.trackId)unique.set(item.trackId,item);
+    for(const response of successful)for(const item of response.results||[]){
+      if(item.trackId)unique.set(item.trackId,{
+        trackId:item.trackId,trackName:item.trackName,artistName:item.artistName,
+        releaseDate:item.releaseDate,collectionName:item.collectionName||"",
+        trackViewUrl:item.trackViewUrl||""
+      });
     }
     appleResultsCacheKey=cacheKey;
     appleResultsCache=[...unique.values()];
+    try{localStorage.setItem(storageKey,JSON.stringify({savedAt:Date.now(),results:appleResultsCache}));}catch(_){}
     return appleResultsCache;
   }
   async function startSession(){
