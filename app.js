@@ -152,7 +152,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const track=tracks[index];if(!track||!track.videoId){setPlayerVisible(false);return;}
     setPlayerVisible(true);
     currentIndex=index;yearDisplay.textContent=year+"–"+endYear;titleDisplay.textContent=track.title;
-    detailsDisplay.textContent=[track.channel,country||continent||t(mode),year+"–"+endYear].filter(Boolean).join(" · ");
+    detailsDisplay.textContent=[track.channel,country||continent||t(mode),year+"–"+endYear,track.source==="spotify_apple_youtube"?"Spotify · Apple · YouTube":track.source==="manual"?"Archivio":"Ricerca automatica"].filter(Boolean).join(" · ");
     updateMediaSession(track, autoplay ? "playing" : "paused");
     pendingVideo={index,autoplay};
     if(ytReady&&ytPlayer){
@@ -193,7 +193,7 @@ document.addEventListener("DOMContentLoaded", () => {
               currentIndex=playlistIndex;
               const track=tracks[currentIndex];
               titleDisplay.textContent=track.title;
-              detailsDisplay.textContent=[track.channel,country||continent||t(mode),year+"–"+endYear].filter(Boolean).join(" · ");
+              detailsDisplay.textContent=[track.channel,country||continent||t(mode),year+"–"+endYear,track.source==="spotify_apple_youtube"?"Spotify · Apple · YouTube":track.source==="manual"?"Archivio":"Ricerca automatica"].filter(Boolean).join(" · ");
               saveSession();
             }
             updateMediaSession(tracks[currentIndex], "playing");
@@ -276,7 +276,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   $("#previous-track").addEventListener("click",()=>{if(currentIndex>0)renderTrack(currentIndex-1);});
   $("#play-track").addEventListener("click",()=>{
-    if(!tracks[currentIndex])return;
+    if(!tracks[currentIndex]){startSession();return;}
     if(ytReady&&ytPlayer&&ytPlayer.getPlayerState()===YT.PlayerState.PLAYING)ytPlayer.pauseVideo();
     else renderTrack(currentIndex,true);
   });
