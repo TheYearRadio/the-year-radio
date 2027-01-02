@@ -275,6 +275,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }catch(_){}
     const decadeLabel=Math.floor(year/10)+"s";
     const localTerms={
+      Fiji:["George Fiji Veikoso","Fiji reggae","Fijian music","Fiji music"],
       Italy:["Italian music","musica italiana","canzoni italiane"],
       Brazil:["Brazilian music","musica brasileira","MPB"],
       Japan:["Japanese music","日本の音楽"],
