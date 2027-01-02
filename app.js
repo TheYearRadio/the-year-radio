@@ -41,6 +41,16 @@ document.addEventListener("DOMContentLoaded", () => {
   assignCountries("RU BY KZ KG", "ru");
   let locale = "en";
   const t = key => translations[locale]?.[key] || translations.en[key] || key;
+  function updatePlaybackControl(playing) {
+    const button = $("#play-track");
+    if (!button) return;
+    button.dataset.playbackState = playing ? "playing" : "paused";
+    button.setAttribute("aria-pressed", String(playing));
+    button.setAttribute("aria-label", playing
+      ? (locale === "it" ? "Metti in pausa" : "Pause playback")
+      : (locale === "it" ? "Riproduci" : "Play playback"));
+    button.textContent = playing ? (locale === "it" ? "PAUSA" : "PAUSE") : t("play");
+  }
   function applyTranslations() {
     document.documentElement.lang = locale;
     document.documentElement.dir = locale === "ar" ? "rtl" : "ltr";
@@ -50,6 +60,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
     themeToggle.textContent = document.documentElement.dataset.theme === "dark" ? t("lightMode") : t("darkMode");
     themeToggle.setAttribute("aria-label", themeToggle.textContent);
+    updatePlaybackControl($("#play-track")?.dataset.playbackState === "playing");
   }
   async function detectLocale() {
     try {
@@ -169,6 +180,7 @@ document.addEventListener("DOMContentLoaded", () => {
     currentIndex=index;yearDisplay.textContent=year+"–"+endYear;titleDisplay.textContent=track.title;
     detailsDisplay.textContent=[track.channel,country||continent||t(mode),year+"–"+endYear].filter(Boolean).join(" · ");
     updateMediaSession(track, autoplay ? "playing" : "paused");
+    if (!autoplay) updatePlaybackControl(false);
     pendingVideo={index,autoplay};
     if(ytReady&&ytPlayer){
       const ids=playlistIds();
@@ -193,6 +205,7 @@ document.addEventListener("DOMContentLoaded", () => {
       events:{
         onReady:()=>{
           ytReady=true;
+          updatePlaybackControl(false);
           setPlayerVisible(Boolean(pendingVideo));
           if(pendingVideo){
             const next=pendingVideo;pendingVideo=null;
@@ -203,6 +216,7 @@ document.addEventListener("DOMContentLoaded", () => {
         },
         onStateChange:event=>{
           if(event.data===YT.PlayerState.PLAYING){
+            updatePlaybackControl(true);
             const playlistIndex=ytPlayer.getPlaylistIndex();
             if(Number.isInteger(playlistIndex)&&playlistIndex>=0&&tracks[playlistIndex]){
               currentIndex=playlistIndex;
@@ -212,7 +226,8 @@ document.addEventListener("DOMContentLoaded", () => {
               saveSession();
             }
             updateMediaSession(tracks[currentIndex], "playing");
-          }else if(event.data===YT.PlayerState.PAUSED || event.data===YT.PlayerState.CUED){
+          }else if(event.data===YT.PlayerState.PAUSED || event.data===YT.PlayerState.CUED || event.data===YT.PlayerState.ENDED){
+            updatePlaybackControl(false);
             updateMediaSession(tracks[currentIndex], "paused");
           }else if(event.data===YT.PlayerState.ENDED){
             updateMediaSession(tracks[currentIndex], "none");
@@ -225,6 +240,7 @@ document.addEventListener("DOMContentLoaded", () => {
           }
         },
         onError:event=>{
+          updatePlaybackControl(false);
           showMessage(t("videoUnavailable"),t("playbackError")+" ("+event.data+"). "+t("movingNext"));
           if(!autoAdvancePending){
             autoAdvancePending=true;
