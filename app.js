@@ -265,8 +265,12 @@ document.addEventListener("DOMContentLoaded", () => {
       const data=await response.json();
       if(run!==sessionRun)return;
       if(!response.ok||data.status!=="success")throw new Error(data.message||"Next track failed");
-      const track=data.tracks?.find(item=>item&&item.videoId);if(!track){showMessage(t("noMore"),t("noMoreDetail"));return;}
-      tracks.push(track);renderTrack(tracks.length-1,true);
+      const batch=(data.tracks||[]).filter(item=>item&&item.videoId);
+      if(!batch.length){showMessage(t("noMore"),t("noMoreDetail"));return;}
+      const known=new Set(tracks.map(item=>item.videoId));
+      const fresh=batch.filter(item=>!known.has(item.videoId));
+      if(!fresh.length){showMessage(t("noMore"),t("noMoreDetail"));return;}
+      tracks.push(...fresh);renderTrack(tracks.length-fresh.length,true);
     }catch(error){if(run===sessionRun)showMessage(t("couldNotFind"),error.message);}
     finally{if(run===sessionRun)loading=false;}
   }
