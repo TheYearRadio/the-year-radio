@@ -249,9 +249,14 @@ document.addEventListener("DOMContentLoaded", () => {
       if(run!==sessionRun)return;
       if(!response.ok||data.status!=="success")throw new Error(data.message||"Search failed");
       tracks=(data.tracks||[]).filter(track=>track&&track.videoId);
-      if(!tracks.length){setPlayerVisible(false);showMessage(t("noApproved"),t("noApprovedDetail"));return;}
+      if(!tracks.length){
+        setPlayerVisible(false);
+        showMessage(t("noApproved"),data.discoveryError||t("noApprovedDetail"));
+        return;
+      }
       renderTrack(0);
       if(tracks.length<10)detailsDisplay.textContent+=" · "+tracks.length+" "+t("tracksFound");
+      if(data.discoveryError)detailsDisplay.textContent+=" · Ricerca automatica non disponibile: "+data.discoveryError;
     }catch(error){if(run===sessionRun){setPlayerVisible(false);showMessage(t("radioUnavailable"),error.message);}}
     finally{if(run===sessionRun)loading=false;}
   }
@@ -266,7 +271,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if(run!==sessionRun)return;
       if(!response.ok||data.status!=="success")throw new Error(data.message||"Next track failed");
       const batch=(data.tracks||[]).filter(item=>item&&item.videoId);
-      if(!batch.length){showMessage(t("noMore"),t("noMoreDetail"));return;}
+      if(!batch.length){showMessage(t("noMore"),data.discoveryError||t("noMoreDetail"));return;}
       const known=new Set(tracks.map(item=>item.videoId));
       const fresh=batch.filter(item=>!known.has(item.videoId));
       if(!fresh.length){showMessage(t("noMore"),t("noMoreDetail"));return;}
