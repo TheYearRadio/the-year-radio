@@ -116,26 +116,64 @@ function decodeGoogleText(value = "") {
   catch (_) { return String(value); }
 }
 
-async function browserMarkdown(url, env) {
-  if (!env.BROWSER || typeof env.BROWSER.quickAction !== "function") {
-    throw new Error("Browser Run non configurato: aggiungi il binding BROWSER al Worker.");
-  }
-  const response = await env.BROWSER.quickAction("markdown", {
-    url,
-    gotoOptions: { waitUntil: "networkidle2" }
-  });
-  if (!response.ok) throw new Error("Browser Run ha restituito HTTP " + response.status);
-  const raw = await response.text();
-  let payload;
-  try { payload = JSON.parse(raw); } catch (_) { payload = null; }
-  const markdown = typeof payload === "string" ? payload :
-    payload?.result || payload?.markdown || payload?.content || raw;
-  if (!String(markdown).trim()) throw new Error("La pagina non ha restituito testo leggibile.");
-  return String(markdown);
+function htmlToResearchText(html) {
+  return String(html || "")
+    .replace(/<a\\b[^>]*href=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/gi, (_, href, label) =>
+      "[" + label.replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&#x27;|&#39;/g, "'").replace(/&quot;/g, '"').trim() + "](" +
+      href.replace(/&amp;/g, "&") + ")")
+    .replace(/<title[^>]*>([\\s\\S]*?)<\\/title>/i, "# $1")
+    .replace(/<script\\b[^>]*>[\\s\\S]*?<\\/script>/gi, " ")
+    .replace(/<style\\b[^>]*>[\\s\\S]*?<\\/style>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&amp;/g, "&").replace(/&nbsp;/g, " ")
+    .replace(/&#x27;|&#39;/g, "'").replace(/&quot;/g, '"')
+    .replace(/\\s+/g, " ").trim();
 }
 
-function spotifyPlaylistIds(markdown) {
-  const source = decodeGoogleText(String(markdown || "").replace(/&amp;/g, "&"));
+async function browserMarkdown(url, env) {
+  let browserError = "";
+  if (env.BROWSER && typeof env.BROWSER.quickAction === "function") {
+    try {
+      const response = await env.BROWSER.quickAction("markdown", {
+        url, gotoOptions: { waitUntil: "networkidle2" }
+      });
+      if (response.ok) {
+        const raw = await response.text();
+        let payload;
+        try { payload = JSON.parse(raw); } catch (_) { payload = null; }
+        const markdown = typeof payload === "string" ? payload :
+          payload?.result || payload?.markdown || payload?.content || raw;
+        if (String(markdown).trim()) return String(markdown);
+      } else browserError = "Browser Run HTTP " + response.status;
+    } catch (error) {
+      browserError = error.message || "Browser Run non disponibile";
+    }
+  } else browserError = "Browser Run non configurato";
+
+  // Fallback su fetch standard: legge solo pagine pubbliche, senza aggirare login o paywall.
+  const direct = await fetch(url, {
+    headers: {
+      "User-Agent": "Mozilla/5.0 (compatible; TheYearRadio/1.0)",
+      "Accept": "text/html,application/xhtml+xml,text/plain;q=0.9,*/*;q=0.8",
+      "Accept-Language": "en-US,en;q=0.8"
+    },
+    redirect: "follow"
+  });
+  if (!direct.ok) throw new Error(browserError + "; lettura diretta HTTP " + direct.status);
+  const raw = await direct.text();
+  if (!raw.trim()) throw new Error("La pagina pubblica non ha restituito contenuto leggibile.");
+  let payload;
+  try { payload = JSON.parse(raw); } catch (_) { payload = null; }
+  if (payload && typeof payload === "object") {
+    const text = payload.result || payload.markdown || payload.content;
+    if (typeof text === "string" && text.trim()) return text;
+  }
+  return /<\\/?[a-z][\\s\\S]*>/i.test(raw) ? htmlToResearchText(raw) : raw;
+}
+
+function spotifyPlaylistIds(markdown) {function spotifyPlaylistIds(markdown) {
+  const raw = String(markdown || "").replace(/&amp;/g, "&");
+  const source = decodeGoogleText(raw + " " + raw.replace(/href=["']\\/(playlist)\\//gi, 'href="https://open.spotify.com/$1/'));
   const ids = new Set();
   const pattern = /open\.spotify\.com\/(?:intl-[a-z]{2}\/)?(?:embed\/)?playlist\/([A-Za-z0-9]{22})/gi;
   for (const match of source.matchAll(pattern)) ids.add(match[1]);
@@ -161,7 +199,8 @@ function appleStoreCountryCode(country) {
 }
 
 function spotifyPlaylistTracks(markdown) {
-  const source = String(markdown || "").replace(/&amp;/g, "&");
+  const raw = String(markdown || "").replace(/&amp;/g, "&");
+  const source = /<a\\b/i.test(raw) ? htmlToResearchText(raw) : raw;
   const tracks = new Map();
   const trackLink = /\[([^\]]{1,180})\]\((https?:\/\/open\.spotify\.com\/(?:intl-[a-z]{2}\/)?track\/([A-Za-z0-9]{22})[^)]*)\)/gi;
   const matches = [...source.matchAll(trackLink)];
