@@ -349,6 +349,27 @@ async function verifyAppleTrack(track, countryCode, range) {
   };
 }
 
+async function appleSearch(url) {
+  const cache = caches.default;
+  const cacheKey = new Request(url.toString(), {method:"GET"});
+  const cached = await cache.match(cacheKey);
+  if (cached) return cached.json();
+
+  const response = await fetch(url.toString(), {
+    headers:{
+      "Accept":"application/json",
+      "Accept-Language":"en-US,en;q=0.9",
+      "User-Agent":"TheYearRadio/1.0 (music discovery; https://the-year-radio.workers.dev)"
+    }
+  });
+  if (!response.ok) throw new Error("Apple Search API HTTP " + response.status);
+  const data = await response.json();
+  await cache.put(cacheKey, new Response(JSON.stringify(data), {
+    headers:{"Content-Type":"application/json","Cache-Control":"public, max-age=21600"}
+  }));
+  return data;
+}
+
 async function discoverFromApple({decade, country, mode = "national", continent}, env) {
   const range = VALID_DECADES[decade];
   if (!range) throw new Error("Seleziona un decennio valido.");
@@ -386,9 +407,7 @@ async function discoverFromApple({decade, country, mode = "national", continent}
     url.searchParams.set("entity", "song");
     url.searchParams.set("limit", "50");
     try {
-      const response = await fetch(url.toString(), {headers:{"Accept":"application/json"}});
-      if (!response.ok) throw new Error("Apple Search API HTTP " + response.status);
-      const data = await response.json();
+      const data = await appleSearch(url);
       for (const item of data.results || []) {
         const releaseYear = Number(String(item.releaseDate || "").slice(0,4));
         if (!item.trackId || !item.trackName || !item.artistName ||
@@ -1281,7 +1300,7 @@ export default {
         const result=await getRadioTracks({year,endYear,mode,country,continent,exclude,count},env);
         return Response.json({
           status:"success",year,endYear,mode,country:country||null,continent:continent||null,
-          source:"spotify_apple_youtube_plus_manual",returned:result.tracks.length,
+          source:"apple_youtube_plus_manual",returned:result.tracks.length,
           automaticFound:result.automaticFound,discoveryError:result.discoveryError,
           tracks:result.tracks
         });
