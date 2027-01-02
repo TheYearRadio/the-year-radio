@@ -349,13 +349,15 @@ async function verifyAppleTrack(track, countryCode, range) {
   };
 }
 
-async function discoverFromSpotify({decade, country}, env) {
+async function discoverFromSpotify({decade, country, mode = "national", continent}, env) {
   const range = VALID_DECADES[decade];
   if (!range) throw new Error("Seleziona un decennio valido.");
-  if (!country || !continentForCountry(country)) throw new Error("Seleziona un paese valido.");
+  if (!["world","continental","national"].includes(mode)) throw new Error("Modalità radio non valida.");
+  if (mode === "national" && (!country || !continentForCountry(country))) throw new Error("Seleziona un paese valido.");
+  if (mode === "continental" && !continent) throw new Error("Seleziona un continente valido.");
   if (!env.YOUTUBE_API_KEY) throw new Error("Chiave YouTube API non configurata.");
 
-  const appleCountry = appleStoreCountryCode(country);
+  const appleCountry = mode === "national" ? appleStoreCountryCode(country) : "us";
   const decadeLabel = Math.floor(range[0] / 10) * 10 + "s";
   const localSearchTerms = {
     Brazil:"Brazilian music musica brasileira",Italy:"Italian music musica italiana",
@@ -363,7 +365,15 @@ async function discoverFromSpotify({decade, country}, env) {
     India:"Indian music",Mexico:"Mexican music","South Korea":"Korean music",
     Argentina:"Argentine music musica argentina",Nigeria:"Nigerian music"
   };
-  const query = (localSearchTerms[country] || country + " music") + " " + decadeLabel + " Spotify playlist";
+  const regionalTerms = {
+    Africa:"African music",Asia:"Asian music",Europe:"European music",
+    "North America":"North American music","South America":"Latin American music",
+    Oceania:"Oceanian music"
+  };
+  const seed = mode === "world" ? "world music" :
+    mode === "continental" ? (regionalTerms[continent] || continent + " music") :
+    (localSearchTerms[country] || country + " music");
+  const query = seed + " " + decadeLabel + " Spotify playlist";
   const googleUrl = "https://www.google.com/search?q=" +
     encodeURIComponent(query + " site:open.spotify.com/playlist") + "&num=10";
   const googleMarkdown = await browserMarkdown(googleUrl, env);
@@ -418,11 +428,12 @@ async function discoverFromSpotify({decade, country}, env) {
       return null;
     });
     results.push({
-      ...track,country,decade,
+      ...track,country:country || null,continent:continent || null,decade,mode,
       spotifyPlaylist:playlist?.name || "",
       spotifyPlaylistUrl:playlist?.url || "",
       apple,youtube,
-      yearVerified:Number.isInteger(track.year)
+      yearVerified:Number.isInteger(track.year),
+      source:"spotify_apple_youtube"
     });
   }
   return {
@@ -680,18 +691,38 @@ function shuffleTracks(tracks) {
 }
 
 async function getRadioTracks({year,endYear,mode,country,continent,exclude=[],count=10},env) {
-  const [manual, automaticResult] = await Promise.all([
+  const decade = String(year) + "-" + String(endYear);
+  const excluded = new Set(exclude);
+  const [manual, spotifyResult] = await Promise.all([
     getApprovedTracks({year,endYear,mode,country,continent,exclude,count:10},env),
     env.YOUTUBE_API_KEY
-      ? discover({year,endYear,mode,country,continent,exclude,count:10},env).catch(error => {
-          console.error("Automatic discovery unavailable:",error.message);
-          return {tracks:[]};
+      ? discoverFromSpotify({decade,country,mode,continent},env).catch(error => {
+          console.error("Spotify/Apple automatic discovery unavailable:",error.message);
+          return {tracks:[],error:error.message};
         })
-      : Promise.resolve({tracks:[]})
+      : Promise.resolve({tracks:[],error:"Chiave YouTube API non configurata."})
   ]);
   const manualTracks=manual.map(track=>({...track,source:"manual"}));
-  const seen=new Set(manualTracks.map(track=>track.videoId));
-  const automatic=(automaticResult.tracks||[]).filter(track=>!seen.has(track.videoId));
+  const seen=new Set([...manualTracks.map(track=>track.videoId),...excluded]);
+  const automatic=(spotifyResult.tracks||[]).filter(item=>item.youtube?.videoId&&!seen.has(item.youtube.videoId))
+    .map(item=>({
+      ...item.youtube,
+      title:item.youtube.title || item.title,
+      channel:item.youtube.channel || (item.artists||[]).join(", "),
+      year:item.year || year,
+      endYear,
+      decadeStart:year,
+      decadeEnd:endYear,
+      mode,
+      country:country || null,
+      continent:continent || null,
+      source:"spotify_apple_youtube",
+      spotifyTitle:item.title,
+      spotifyArtists:item.artists,
+      spotifyPlaylist:item.spotifyPlaylist,
+      spotifyUrl:item.spotifyUrl,
+      apple:item.apple
+    }));
   return shuffleTracks([...manualTracks,...automatic]).slice(0,Math.max(1,Math.min(10,Number(count)||10)));
 }
 
