@@ -118,9 +118,12 @@ function decodeGoogleText(value = "") {
 
 function htmlToResearchText(html) {
   return String(html || "")
-    .replace(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi, (_, href, label) =>
-      "[" + label.replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&#x27;|&#39;/g, "'").replace(/&quot;/g, '"').trim() + "](" +
-      href.replace(/&amp;/g, "&") + ")")
+    .replace(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi, (_, href, label) => {
+      const cleanHref = href.replace(/&amp;/g, "&");
+      const target = /^\/(?:track|artist|playlist)\//i.test(cleanHref)
+        ? "https://open.spotify.com" + cleanHref : cleanHref;
+      return "[" + label.replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&#x27;|&#39;/g, "'").replace(/&quot;/g, '"').trim() + "](" + target + ")";
+    })
     .replace(/<title[^>]*>([\s\S]*?)<\/title>/i, "# $1")
     .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, " ")
     .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, " ")
