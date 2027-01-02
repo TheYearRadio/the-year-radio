@@ -1368,6 +1368,13 @@ export default {
     }
 
     const assetResponse = await env.ASSETS.fetch(request);
+    if (["/","/index.html","/app.js","/styles.css"].includes(url.pathname)) {
+      const headers = new Headers(assetResponse.headers);
+      headers.set("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
+      headers.set("CDN-Cache-Control", "no-store");
+      headers.set("Pragma", "no-cache");
+      return new Response(assetResponse.body, {status:assetResponse.status,statusText:assetResponse.statusText,headers});
+    }
     if (url.pathname === "/admin.html") {
       const headers = new Headers(assetResponse.headers);
       headers.set("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
