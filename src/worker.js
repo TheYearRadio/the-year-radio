@@ -723,7 +723,11 @@ async function getRadioTracks({year,endYear,mode,country,continent,exclude=[],co
       spotifyUrl:item.spotifyUrl,
       apple:item.apple
     }));
-  return shuffleTracks([...manualTracks,...automatic]).slice(0,Math.max(1,Math.min(10,Number(count)||10)));
+  return {
+    tracks:shuffleTracks([...manualTracks,...automatic]).slice(0,Math.max(1,Math.min(10,Number(count)||10))),
+    discoveryError:spotifyResult.error || null,
+    automaticFound:automatic.length
+  };
 }
 
 export default {
@@ -1199,8 +1203,13 @@ export default {
         if(mode==="national"&&!country) return Response.json({status:"error",message:"Seleziona un paese."},{status:400});
         if(mode==="continental"&&!continent) return Response.json({status:"error",message:"Seleziona un continente."},{status:400});
         if(url.searchParams.has("exclude")) exclude=url.searchParams.get("exclude").split(",").filter(Boolean).slice(0,100);
-        const tracks=await getRadioTracks({year,endYear,mode,country,continent,exclude,count},env);
-        return Response.json({status:"success",year,endYear,mode,country:country||null,continent:continent||null,source:"mixed_manual_automatic",returned:tracks.length,tracks});
+        const result=await getRadioTracks({year,endYear,mode,country,continent,exclude,count},env);
+        return Response.json({
+          status:"success",year,endYear,mode,country:country||null,continent:continent||null,
+          source:"spotify_apple_youtube_plus_manual",returned:result.tracks.length,
+          automaticFound:result.automaticFound,discoveryError:result.discoveryError,
+          tracks:result.tracks
+        });
       }catch(error){
         return Response.json({status:"error",message:error.message||"Impossibile caricare i brani della radio."},{status:502});
       }
