@@ -118,16 +118,16 @@ function decodeGoogleText(value = "") {
 
 function htmlToResearchText(html) {
   return String(html || "")
-    .replace(/<a\\b[^>]*href=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/gi, (_, href, label) =>
+    .replace(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi, (_, href, label) =>
       "[" + label.replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&#x27;|&#39;/g, "'").replace(/&quot;/g, '"').trim() + "](" +
       href.replace(/&amp;/g, "&") + ")")
-    .replace(/<title[^>]*>([\\s\\S]*?)<\\/title>/i, "# $1")
-    .replace(/<script\\b[^>]*>[\\s\\S]*?<\\/script>/gi, " ")
-    .replace(/<style\\b[^>]*>[\\s\\S]*?<\\/style>/gi, " ")
+    .replace(/<title[^>]*>([\s\S]*?)<\/title>/i, "# $1")
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, " ")
     .replace(/<[^>]+>/g, " ")
     .replace(/&amp;/g, "&").replace(/&nbsp;/g, " ")
     .replace(/&#x27;|&#39;/g, "'").replace(/&quot;/g, '"')
-    .replace(/\\s+/g, " ").trim();
+    .replace(/\s+/g, " ").trim();
 }
 
 async function browserMarkdown(url, env) {
@@ -168,12 +168,12 @@ async function browserMarkdown(url, env) {
     const text = payload.result || payload.markdown || payload.content;
     if (typeof text === "string" && text.trim()) return text;
   }
-  return /<\\/?[a-z][\\s\\S]*>/i.test(raw) ? htmlToResearchText(raw) : raw;
+  return /<\/?[a-z][\s\S]*>/i.test(raw) ? htmlToResearchText(raw) : raw;
 }
 
-function spotifyPlaylistIds(markdown) {function spotifyPlaylistIds(markdown) {
+function spotifyPlaylistIds(markdown) {
   const raw = String(markdown || "").replace(/&amp;/g, "&");
-  const source = decodeGoogleText(raw + " " + raw.replace(/href=["']\\/(playlist)\\//gi, 'href="https://open.spotify.com/$1/'));
+  const source = decodeGoogleText(raw + " " + raw.replace(/href=["']\/(playlist)\//gi, 'href="https://open.spotify.com/$1/'));
   const ids = new Set();
   const pattern = /open\.spotify\.com\/(?:intl-[a-z]{2}\/)?(?:embed\/)?playlist\/([A-Za-z0-9]{22})/gi;
   for (const match of source.matchAll(pattern)) ids.add(match[1]);
@@ -230,7 +230,9 @@ function spotifyPlaylistTracks(markdown) {
 }
 
 function spotifyPlaylistTitle(markdown) {
-  const title = String(markdown || "").match(/^#\s+(.+)$/m)?.[1]?.trim();
+  const source = String(markdown || "");
+  const title = source.match(/^#\s+(.+)$/m)?.[1]?.trim() ||
+    source.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]?.replace(/\s*\|\s*Spotify.*$/i, "").trim();
   return title || "Playlist Spotify";
 }
 
