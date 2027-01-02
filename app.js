@@ -235,6 +235,30 @@ document.addEventListener("DOMContentLoaded", () => {
     const params=new URLSearchParams({year:String(year),endYear:String(endYear),mode,...(country?{country}:{}),...(continent?{continent}:{})});
     if(exclude.length)params.set("exclude",exclude.join(","));return params;
   }
+  async function fetchAppleResults() {
+    const decadeLabel = Math.floor(year / 10) + "s";
+    const terms = mode === "national" ? [country + " music " + decadeLabel] :
+      mode === "continental" ? [continent + " music " + decadeLabel] :
+      ["world music " + decadeLabel, "international music " + decadeLabel];
+    const storefront = mode === "national" ? ({
+      Australia:"au",Italy:"it",France:"fr",Germany:"de",Japan:"jp",Brazil:"br",
+      "United Kingdom":"gb","United States":"us",Spain:"es",Canada:"ca",India:"in"
+    }[country] || "us") : "us";
+    const responses = await Promise.all(terms.map(async term => {
+      const url = new URL("https://itunes.apple.com/search");
+      url.searchParams.set("term",term);
+      url.searchParams.set("country",storefront);
+      url.searchParams.set("media","music");
+      url.searchParams.set("entity","song");
+      url.searchParams.set("limit","50");
+      const response = await fetch(url.toString(),{headers:{"Accept":"application/json"}});
+      if(!response.ok) throw new Error("Apple Search API HTTP "+response.status);
+      return response.json();
+    }));
+    const unique = new Map();
+    for(const result of responses) for(const item of result.results||[]) if(item.trackId) unique.set(item.trackId,item);
+    return [...unique.values()];
+  }
   async function startSession(){
     const run=++sessionRun;
     if(mode==="national"&&!country){showMessage(t("chooseCountryTitle"),t("selectCountry"));return;}
@@ -244,7 +268,8 @@ document.addEventListener("DOMContentLoaded", () => {
     if(ytReady&&ytPlayer)ytPlayer.stopVideo();
     showMessage(t("searching"),t("building"));
     try{
-      const response=await fetch("/api/youtube/session?"+makeParams());
+      const appleResults=await fetchAppleResults();
+      const response=await fetch("/api/youtube/session?"+makeParams(),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({appleResults})});
       const data=await response.json();
       if(run!==sessionRun)return;
       if(!response.ok||data.status!=="success")throw new Error(data.message||"Search failed");
@@ -266,7 +291,8 @@ document.addEventListener("DOMContentLoaded", () => {
     if(!tracks.length){await startSession();return;}
     loading=true;const run=sessionRun;showMessage(t("searchNext"),t("findingNew"));
     try{
-      const response=await fetch("/api/youtube/next?"+makeParams(tracks.map(t=>t.videoId)));
+      const appleResults=await fetchAppleResults();
+      const response=await fetch("/api/youtube/next?"+makeParams(tracks.map(t=>t.videoId)),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({appleResults})});
       const data=await response.json();
       if(run!==sessionRun)return;
       if(!response.ok||data.status!=="success")throw new Error(data.message||"Next track failed");
