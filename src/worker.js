@@ -343,7 +343,7 @@ async function discover({year, endYear=year+9, mode, country, continent, exclude
   for (const track of available) {
     if (selected.length >= count) break;
     if (seenChannels.has(track.channelId) && available.length > count + 3) continue;
-    selected.push({...track, year:track.decadeStart, endYear:track.decadeStart+9,
+    selected.push({...track, year, endYear, decadeStart:year, decadeEnd:endYear,
       mode, source:"automatic"});
     seenChannels.add(track.channelId);
   }
