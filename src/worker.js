@@ -76,9 +76,20 @@ async function searchCandidates(query, env) {
     key: env.YOUTUBE_API_KEY
   })) searchUrl.searchParams.set(key, value);
 
+  // Reuse identical discovery searches for six hours to protect the daily search quota.
+  const cache = caches.default;
+  const cacheKey = new Request(searchUrl.toString(), {method:"GET"});
+  const cached = await cache.match(cacheKey);
+  if (cached) {
+    const data = await cached.json();
+    return data.items || [];
+  }
   const response = await fetch(searchUrl);
   if (!response.ok) throw new Error(`YouTube Search error ${response.status}`);
   const data = await response.json();
+  await cache.put(cacheKey, new Response(JSON.stringify(data), {
+    headers:{"Content-Type":"application/json","Cache-Control":"public, max-age=21600"}
+  }));
   return data.items || [];
 }
 
