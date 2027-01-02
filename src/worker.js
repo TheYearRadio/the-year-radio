@@ -449,7 +449,7 @@ async function discoverFromApple({decade, country, mode = "national", continent,
   }
 
   const tracks = [];
-  for (const track of [...found.values()].slice(0,30)) {
+  for (const track of [...found.values()].slice(0,40)) {
     const youtube = await findSpotifyTrackOnYouTube(track, env).catch(error => {
       console.warn("YouTube match failed:", track.title, error.message);
       return null;
@@ -460,7 +460,7 @@ async function discoverFromApple({decade, country, mode = "national", continent,
       apple:{status:"matched",title:track.title,artist:track.artists[0],releaseYear:track.year,url:track.appleUrl},
       youtube, source:"apple_youtube"
     });
-    if (tracks.length >= 12) break;
+    if (tracks.length >= 25) break;
   }
   return {
     status:"success",country:country || null,continent:continent || null,decade,mode,
@@ -809,43 +809,69 @@ function shuffleTracks(tracks) {
   return result;
 }
 
-async function getRadioTracks({year,endYear,mode,country,continent,exclude=[],count=10,appleResults},env) {
+async function discoverFromAppleCached({decade,country,mode,continent,appleResults},env) {
+  const identity = Array.isArray(appleResults)
+    ? appleResults.map(item=>item?.trackId).filter(Boolean).sort().join(",")
+    : "server-catalogue";
+  const digest = await crypto.subtle.digest("SHA-256",new TextEncoder().encode(identity));
+  const signature = [...new Uint8Array(digest)].map(value=>value.toString(16).padStart(2,"0")).join("");
+  const keyUrl = new URL("https://the-year-radio-cache.invalid/discovery");
+  for (const [key,value] of Object.entries({
+    version:"3",decade,mode,country:country||"",continent:continent||"",signature
+  })) keyUrl.searchParams.set(key,String(value));
+  const cache = caches.default;
+  const cacheKey = new Request(keyUrl.toString(),{method:"GET"});
+  const cached = await cache.match(cacheKey);
+  if (cached) return cached.json();
+
+  const result = await discoverFromApple({decade,country,mode,continent,appleResults},env);
+  if (result?.tracks?.length) {
+    await cache.put(cacheKey,new Response(JSON.stringify(result),{
+      headers:{"Content-Type":"application/json","Cache-Control":"public, max-age=21600"}
+    }));
+  }
+  return result;
+}
+
+async function getRadioTracks({year,endYear,mode,country,continent,exclude=[],count=20,appleResults},env) {
   const decade = String(year) + "-" + String(endYear);
   const excluded = new Set(exclude);
-  const [manual, appleResult] = await Promise.all([
+  const cacheableDiscovery = env.YOUTUBE_API_KEY
+    ? discoverFromAppleCached({decade,country,mode,continent,appleResults},env).catch(error => {
+        console.error("Apple-first automatic discovery unavailable:",error.message);
+        return {tracks:[],error:error.message};
+      })
+    : Promise.resolve({tracks:[],error:"Chiave YouTube API non configurata."});
+  const [manual,appleResult] = await Promise.all([
     getApprovedTracks({year,endYear,mode,country,continent,exclude,count:10},env),
-    env.YOUTUBE_API_KEY
-      ? discoverFromApple({decade,country,mode,continent,appleResults},env).catch(error => {
-          console.error("Apple-first automatic discovery unavailable:",error.message);
-          return {tracks:[],error:error.message};
-        })
-      : Promise.resolve({tracks:[],error:"Chiave YouTube API non configurata."})
+    cacheableDiscovery
   ]);
   const manualTracks=manual.map(track=>({...track,source:"manual"}));
-  const seen=new Set([...manualTracks.map(track=>track.videoId),...excluded]);
-  const automatic=(appleResult.tracks||[]).filter(item=>item.youtube?.videoId&&!seen.has(item.youtube.videoId))
-    .map(item=>({
-      ...item.youtube,
-      title:item.youtube.title || item.title,
-      channel:item.youtube.channel || (item.artists||[]).join(", "),
-      year:item.year,
-      endYear,
-      decadeStart:year,
-      decadeEnd:endYear,
-      mode,
-      country:country || null,
-      continent:continent || null,
-      source:"apple_youtube",
-      appleTitle:item.title,
-      appleArtists:item.artists,
-      appleUrl:item.appleUrl,
-      apple:item.apple
-    }));
-  return {
-    tracks:shuffleTracks([...manualTracks,...automatic]).slice(0,Math.max(1,Math.min(10,Number(count)||10))),
-    discoveryError:appleResult.error || null,
-    automaticFound:automatic.length
-  };
+  const manualIds=new Set(manualTracks.map(track=>track.videoId));
+  const automatic=(appleResult.tracks||[]).filter(item=>
+    item.youtube?.videoId&&!excluded.has(item.youtube.videoId)&&!manualIds.has(item.youtube.videoId)
+  ).map(item=>({
+    ...item.youtube,
+    title:item.youtube.title || item.title,
+    channel:item.youtube.channel || (item.artists||[]).join(", "),
+    year:item.year,
+    endYear,
+    decadeStart:year,
+    decadeEnd:endYear,
+    mode,
+    country:country || null,
+    continent:continent || null,
+    source:"apple_youtube",
+    appleTitle:item.title,
+    appleArtists:item.artists,
+    appleUrl:item.appleUrl,
+    apple:item.apple
+  }));
+  // Automatic catalogue matches lead the queue; the manual archive is only a fallback.
+  const remainingManual=manualTracks.filter(track=>!excluded.has(track.videoId));
+  const limit=Math.max(1,Math.min(30,Number(count)||20));
+  const tracks=[...automatic,...remainingManual].slice(0,limit);
+  return {tracks,discoveryError:appleResult.error||null,automaticFound:automatic.length};
 }
 
 export default {
@@ -1313,7 +1339,7 @@ export default {
       const mode=(url.searchParams.get("mode")||"world").toLowerCase();
       const country=(url.searchParams.get("country")||"").trim();
       const continent=(url.searchParams.get("continent")||"").trim();
-      const count=10;
+      const count=20;
       let exclude=[];
       let appleResults=null;
       try{
