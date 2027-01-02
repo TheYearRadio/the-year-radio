@@ -200,11 +200,13 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   function onYouTubeReady(){
     if(ytReady)return;
+    document.body.dataset.youtubeApi="ready";
     ytPlayer=new YT.Player("youtube-player",{
-      playerVars:{rel:0,playsinline:1},
+      playerVars:{rel:0,playsinline:1,enablejsapi:1,origin:window.location.origin},
       events:{
         onReady:()=>{
           ytReady=true;
+          document.body.dataset.youtubePlayer="ready";
           updatePlaybackControl(false);
           setPlayerVisible(Boolean(pendingVideo));
           if(pendingVideo){
@@ -215,6 +217,7 @@ document.addEventListener("DOMContentLoaded", () => {
           }
         },
         onStateChange:event=>{
+          document.body.dataset.youtubePlayerState=String(event.data);
           if(event.data===YT.PlayerState.PLAYING){
             updatePlaybackControl(true);
             const playlistIndex=ytPlayer.getPlaylistIndex();
@@ -241,6 +244,7 @@ document.addEventListener("DOMContentLoaded", () => {
           }
         },
         onError:event=>{
+          document.body.dataset.youtubePlayer="error-"+event.data;
           updatePlaybackControl(false);
           showMessage(t("videoUnavailable"),t("playbackError")+" ("+event.data+"). "+t("movingNext"));
           if(!autoAdvancePending){
@@ -262,6 +266,11 @@ document.addEventListener("DOMContentLoaded", () => {
   const youtubeApiScript=document.createElement("script");
   youtubeApiScript.src="https://www.youtube.com/iframe_api";
   youtubeApiScript.async=true;
+  youtubeApiScript.onerror=()=>{
+    document.body.dataset.youtubeApi="load-error";
+    updatePlaybackControl(false);
+    showMessage(t("videoUnavailable"),locale==="it"?"Impossibile caricare il player YouTube. Controlla la connessione e riprova.":"The YouTube player could not be loaded. Check the connection and try again.");
+  };
   document.head.appendChild(youtubeApiScript);
   function makeParams(exclude=[]){
     const params=new URLSearchParams({year:String(year),endYear:String(endYear),mode,...(country?{country}:{}),...(continent?{continent}:{})});
