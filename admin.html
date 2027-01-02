@@ -135,7 +135,7 @@ $("add").addEventListener("click",async()=>{
 function discoveryTrackCard(track){
  const card=document.createElement("article");card.className="discovery-track";
  const title=document.createElement("h3");title.textContent=track.title;
- const meta=document.createElement("p");meta.className="meta";meta.textContent=[track.artists.join(", "),track.year,track.album].filter(Boolean).join(" · ");
+ const meta=document.createElement("p");meta.className="meta";meta.textContent=[track.artists.join(", "),"Anno album: "+track.year,track.album?"Album: "+track.album:""].filter(Boolean).join(" · ");
  card.append(title,meta);
  if(track.spotifyUrl){const spotify=document.createElement("a");spotify.href=track.spotifyUrl;spotify.target="_blank";spotify.rel="noopener noreferrer";spotify.textContent="Apri brano su Spotify";card.append(spotify);}
  if(track.youtube){
