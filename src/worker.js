@@ -254,7 +254,53 @@ async function findSpotifyTrackOnYouTube(track, env) {
   return {...chosen, youtubeDisclosureCheck:pageText ? "no_visible_ai_disclosure_found" : "not_checked"};
 }
 
-async function discoverFromSpotify({decade, country}, env) {
+
+function tokenOverlap(left, right) {
+  const a = new Set(simpleMusicText(left).split(" ").filter(word => word.length > 1));
+  const b = new Set(simpleMusicText(right).split(" ").filter(word => word.length > 1));
+  if (!a.size || !b.size) return 0;
+  let shared = 0;
+  for (const word of a) if (b.has(word)) shared++;
+  return shared / Math.max(a.size, b.size);
+}
+
+async function verifyAppleTrack(track, countryCode, range) {
+  const term = [track.title, ...(track.artists || [])].join(" ");
+  const url = new URL("https://itunes.apple.com/search");
+  url.searchParams.set("term", term);
+  url.searchParams.set("country", String(countryCode || "us").toLowerCase());
+  url.searchParams.set("media", "music");
+  url.searchParams.set("entity", "song");
+  url.searchParams.set("limit", "8");
+  const response = await fetch(url.toString(), {headers:{"Accept":"application/json"}});
+  if (!response.ok) throw new Error("Apple Search API HTTP " + response.status);
+  const data = await response.json();
+  const matches = (data.results || []).map(item => {
+    const titleScore = simpleMusicText(item.trackName) === simpleMusicText(track.title)
+      ? 1 : tokenOverlap(item.trackName, track.title);
+    const artistScore = Math.max(...(track.artists || []).map(artist =>
+      simpleMusicText(artist) === simpleMusicText(item.artistName) ? 1 : tokenOverlap(artist, item.artistName)
+    ), 0);
+    const releaseYear = Number(String(item.releaseDate || "").slice(0,4)) || null;
+    return {item,titleScore,artistScore,releaseYear,score:titleScore*0.65+artistScore*0.35};
+  }).filter(match => match.titleScore >= 0.8 && match.artistScore >= 0.6);
+  matches.sort((x,y)=>y.score-x.score);
+  if (!matches.length) return {status:"not_found",url:"https://music.apple.com/"};
+  const best = matches[0];
+  return {
+    status:"matched",
+    title:best.item.trackName,
+    artist:best.item.artistName,
+    album:best.item.collectionName || "",
+    releaseDate:best.item.releaseDate || "",
+    releaseYear:best.releaseYear,
+    yearInSelectedDecade:best.releaseYear ? best.releaseYear >= range[0] && best.releaseYear <= range[1] : null,
+    url:best.item.trackViewUrl || best.item.collectionViewUrl || "https://music.apple.com/",
+    country:best.item.country || countryCode
+  };
+}
+
+async function discoverFromSpotify({decade, country, verifyApple = false}, env) {
   const range = VALID_DECADES[decade];
   if (!range) throw new Error("Seleziona un decennio valido.");
   if (!country || !continentForCountry(country)) throw new Error("Seleziona un paese valido.");
@@ -322,6 +368,10 @@ async function discoverFromSpotify({decade, country}, env) {
   const results = [];
   for (const track of spotifyTracks) {
     const playlist = playlists.find(item => item.id === track.playlistId);
+    const apple = verifyApple ? await verifyAppleTrack(track, market, range).catch(error => {
+      console.error("Apple catalog verification failed:", error.message);
+      return {status:"error",message:error.message};
+    }) : null;
     const youtube = await findSpotifyTrackOnYouTube(track, env).catch(error => {
       console.error("YouTube match failed:", error.message);
       return null;
@@ -332,6 +382,7 @@ async function discoverFromSpotify({decade, country}, env) {
       decade,
       spotifyPlaylist: playlist?.name || "",
       spotifyPlaylistUrl: playlist?.url || "",
+      apple,
       youtube
     });
   }
@@ -637,7 +688,8 @@ export default {
           const body = await request.json();
           const decade = String(body.decade || "");
           const country = String(body.country || "").trim();
-          const result = await discoverFromSpotify({decade,country}, env);
+          const verifyApple = body.verifyApple === true;
+          const result = await discoverFromSpotify({decade,country,verifyApple}, env);
           return Response.json(result);
         } catch (error) {
           return Response.json({status:"error",message:error.message || "Ricerca Spotify non riuscita."},{status:502});
