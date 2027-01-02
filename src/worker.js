@@ -137,7 +137,7 @@ async function browserMarkdown(url, env) {
 function spotifyPlaylistIds(markdown) {
   const source = decodeGoogleText(String(markdown || "").replace(/&amp;/g, "&"));
   const ids = new Set();
-  const pattern = /open\.spotify\.com\/(?:intl-[a-z]{2}\/)?playlist\/([A-Za-z0-9]{22})/gi;
+  const pattern = /open\.spotify\.com\/(?:intl-[a-z]{2}\/)?(?:embed\/)?playlist\/([A-Za-z0-9]{22})/gi;
   for (const match of source.matchAll(pattern)) ids.add(match[1]);
   return [...ids].slice(0, 5);
 }
@@ -272,41 +272,51 @@ async function discoverFromSpotify({decade, country}, env) {
   const token = await spotifyAccessToken(env);
   const playlists = [];
   const tracks = new Map();
+  const skippedPlaylists = [];
   for (const playlistId of playlistIds) {
-    const details = await spotifyRequest("playlists/" + playlistId + "?fields=name,external_urls,owner(display_name)", token, market);
-    playlists.push({
-      id: playlistId,
-      name: details.name || "Playlist Spotify",
-      url: details.external_urls?.spotify || "https://open.spotify.com/playlist/" + playlistId,
-      owner: details.owner?.display_name || ""
-    });
-    let offset = 0;
-    let total = 0;
-    do {
-      const page = await spotifyRequest("playlists/" + playlistId + "/items?limit=100&offset=" + offset, token, market);
-      const items = page.items || [];
-      total = Number(page.total || 0);
-      for (const entry of items) {
-        const item = entry.item || entry.track || null;
-        if (!item || item.type !== "track" || item.is_local) continue;
-        const albumDate = String(item.album?.release_date || "");
-        const releaseYear = Number(albumDate.slice(0, 4));
-        if (!Number.isInteger(releaseYear) || releaseYear < range[0] || releaseYear > range[1]) continue;
-        const artists = (item.artists || []).map(artist => artist.name).filter(Boolean);
-        if (!item.name || !artists.length) continue;
-        const key = item.id || simpleMusicText(item.name + " " + artists.join(" "));
-        if (!tracks.has(key)) tracks.set(key, {
-          title: item.name,
-          artists,
-          year: releaseYear,
-          album: item.album?.name || "",
-          spotifyUrl: item.external_urls?.spotify || "",
-          playlistId
-        });
-      }
-      offset += items.length;
-    } while (offset < total && offset < 200 && tracks.size < 40);
+    try {
+      const details = await spotifyRequest("playlists/" + playlistId + "?fields=name,external_urls,owner(display_name)", token, market);
+      const playlist = {
+        id: playlistId,
+        name: details.name || "Playlist Spotify",
+        url: details.external_urls?.spotify || "https://open.spotify.com/playlist/" + playlistId,
+        owner: details.owner?.display_name || ""
+      };
+      let offset = 0;
+      let total = 0;
+      do {
+        const page = await spotifyRequest("playlists/" + playlistId + "/items?limit=100&offset=" + offset, token, market);
+        const items = page.items || [];
+        total = Number(page.total || 0);
+        for (const entry of items) {
+          const item = entry.item || entry.track || null;
+          if (!item || item.type !== "track" || item.is_local) continue;
+          const albumDate = String(item.album?.release_date || "");
+          const releaseYear = Number(albumDate.slice(0, 4));
+          if (!Number.isInteger(releaseYear) || releaseYear < range[0] || releaseYear > range[1]) continue;
+          const artists = (item.artists || []).map(artist => artist.name).filter(Boolean);
+          if (!item.name || !artists.length) continue;
+          const key = item.id || simpleMusicText(item.name + " " + artists.join(" "));
+          if (!tracks.has(key)) tracks.set(key, {
+            title: item.name,
+            artists,
+            year: releaseYear,
+            album: item.album?.name || "",
+            spotifyUrl: item.external_urls?.spotify || "",
+            playlistId
+          });
+        }
+        offset += items.length;
+      } while (offset < total && offset < 200 && tracks.size < 40);
+      playlists.push(playlist);
+    } catch (error) {
+      skippedPlaylists.push({id:playlistId,reason:error.message});
+      console.warn("Spotify playlist skipped:",playlistId,error.message);
+    }
     if (tracks.size >= 40) break;
+  }
+  if (!playlists.length) {
+    throw new Error("Le playlist trovate da Google non sono accessibili tramite il catalogo Spotify API. Le playlist editoriali Spotify possono non essere disponibili; serve una playlist pubblica consultabile.");
   }
   const spotifyTracks = [...tracks.values()].slice(0, 12);
   const results = [];
@@ -331,6 +341,7 @@ async function discoverFromSpotify({decade, country}, env) {
     decade,
     googleQuery:query,
     playlists,
+    skippedPlaylists,
     spotifyTracksRead:tracks.size,
     checked:results.length,
     found:results.filter(item => item.youtube).length,
