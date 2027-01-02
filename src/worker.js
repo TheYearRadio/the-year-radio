@@ -164,13 +164,15 @@ function spotifyPlaylistTracks(markdown) {
   const source = String(markdown || "").replace(/&amp;/g, "&");
   const tracks = new Map();
   const trackLink = /\[([^\]]{1,180})\]\((https?:\/\/open\.spotify\.com\/(?:intl-[a-z]{2}\/)?track\/([A-Za-z0-9]{22})[^)]*)\)/gi;
-  for (const match of source.matchAll(trackLink)) {
+  const matches = [...source.matchAll(trackLink)];
+  for (let index = 0; index < matches.length; index++) {
+    const match = matches[index];
     const title = match[1].trim();
     const id = match[3];
     if (!title || tracks.has(id)) continue;
-    const start = Math.max(0, match.index - 350);
-    const end = Math.min(source.length, match.index + match[0].length + 900);
-    const context = source.slice(start, end);
+    const rowStart = match.index + match[0].length;
+    const rowEnd = matches[index + 1]?.index ?? Math.min(source.length,rowStart + 700);
+    const context = source.slice(rowStart,rowEnd);
     const artists = [];
     const artistLink = /\[([^\]]{1,100})\]\(https?:\/\/open\.spotify\.com\/(?:intl-[a-z]{2}\/)?artist\/[A-Za-z0-9]{22}[^)]*\)/gi;
     for (const artist of context.matchAll(artistLink)) {
@@ -179,8 +181,8 @@ function spotifyPlaylistTracks(markdown) {
       if (artists.length >= 5) break;
     }
     if (!artists.length) continue;
-    tracks.set(id, {
-      title, artists, year:null, album:"",
+    tracks.set(id,{
+      title,artists,year:null,album:"",
       spotifyUrl:match[2].replace(/&amp;/g,"&"),
       spotifyTrackId:id
     });
