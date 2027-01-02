@@ -29,7 +29,7 @@ button:disabled{opacity:.55;cursor:wait}.fields{display:grid;grid-template-colum
 <div id="workspace" hidden>
 <section class="panel" id="discovery-panel">
 <h2>Ricerca automatica · Google → Spotify pubblico → Apple (facoltativo) → YouTube</h2>
-<p class="meta">Parte solo da paese e decennio. Cerca playlist pubbliche e legge le tracklist Spotify senza usare Spotify API. Se Browser Run è temporaneamente limitato, prova la lettura diretta delle pagine pubbliche. Se attivi la casella, verifica titolo, artista e anno nel catalogo Apple. Poi cerca ogni brano separatamente su YouTube. I risultati sono temporanei: non vengono salvati nella libreria.</p>
+<p class="meta">Parte solo da paese e decennio. Cerca playlist pubbliche e legge le tracklist Spotify senza usare Spotify API. Se Browser Run è temporaneamente limitato, prova la lettura diretta delle pagine pubbliche. Verifica sempre titolo, artista e anno nel catalogo Apple, poi cerca ogni brano separatamente su YouTube. I risultati sono temporanei: non vengono salvati nella libreria.</p>
 <div class="fields">
  <div><label for="discovery-decade">Decennio</label><select id="discovery-decade">
   <option value="1970-1979">1970–1979</option><option value="1980-1989" selected>1980–1989</option>
@@ -38,7 +38,7 @@ button:disabled{opacity:.55;cursor:wait}.fields{display:grid;grid-template-colum
  </select></div>
  <div><label for="discovery-country">Paese</label><input id="discovery-country" list="country-list" value="Brazil" autocomplete="off"></div>
 </div>
-<label class="check-row" for="verify-apple"><input id="verify-apple" type="checkbox"> Verifica anche i brani nel catalogo Apple (facoltativo)</label>
+<p class="meta">Verifica Apple obbligatoria: ogni brano viene cercato nel catalogo iTunes prima della ricerca del video YouTube. Non serve una chiave API.</p>
 <div class="actions"><button id="discover">CERCA BRANI</button></div>
 <div class="meta">La ricerca non riproduce né scarica audio. I risultati YouTube sono controllati su titolo, artista, durata e disponibilità. L'assenza di un'etichetta AI visibile non costituisce una garanzia assoluta.</div>
 <div id="discovery-results"></div>
@@ -167,7 +167,7 @@ $("discover").addEventListener("click",async()=>{
  if(!country){status("Inserisci un paese.");return;}
  button.disabled=true;target.replaceChildren();status("Cerco playlist su Google e leggo le tracklist pubbliche tramite browser…");
  try{
-  const result=await api("/api/admin/spotify-discover",{method:"POST",body:JSON.stringify({decade,country,verifyApple:$("verify-apple").checked})});
+  const result=await api("/api/admin/spotify-discover",{method:"POST",body:JSON.stringify({decade,country,verifyApple:true})});
   const sources=document.createElement("div");
   for(const playlist of result.playlists||[]){
    const item=document.createElement("div");item.className="discovery-source";
