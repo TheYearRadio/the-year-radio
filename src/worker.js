@@ -370,7 +370,7 @@ async function appleSearch(url) {
   return data;
 }
 
-async function discoverFromApple({decade, country, mode = "national", continent}, env) {
+async function discoverFromApple({decade, country, mode = "national", continent, appleResults}, env) {
   const range = VALID_DECADES[decade];
   if (!range) throw new Error("Seleziona un decennio valido.");
   if (!env.YOUTUBE_API_KEY) throw new Error("Chiave YouTube API non configurata.");
@@ -399,7 +399,18 @@ async function discoverFromApple({decade, country, mode = "national", continent}
   const storefront = mode === "national" ? (appleStoreCountryCode(country) || "us") : "us";
   const found = new Map();
   const failures = [];
-  for (const seed of terms) {
+  if (Array.isArray(appleResults)) {
+    for (const item of appleResults) {
+      const releaseYear = Number(String(item.releaseDate || "").slice(0,4));
+      if (!item.trackId || !item.trackName || !item.artistName ||
+          !Number.isInteger(releaseYear) || releaseYear < range[0] || releaseYear > range[1]) continue;
+      if (!found.has(item.trackId)) found.set(item.trackId,{
+        title:item.trackName, artists:[item.artistName], year:releaseYear,
+        album:item.collectionName || "", appleUrl:item.trackViewUrl || "",
+        appleTrackId:item.trackId, appleCountry:storefront
+      });
+    }
+  } else for (const seed of terms) {
     const url = new URL("https://itunes.apple.com/search");
     url.searchParams.set("term", seed + " " + decadeLabel);
     url.searchParams.set("country", storefront.toLowerCase());
@@ -785,13 +796,13 @@ function shuffleTracks(tracks) {
   return result;
 }
 
-async function getRadioTracks({year,endYear,mode,country,continent,exclude=[],count=10},env) {
+async function getRadioTracks({year,endYear,mode,country,continent,exclude=[],count=10,appleResults},env) {
   const decade = String(year) + "-" + String(endYear);
   const excluded = new Set(exclude);
   const [manual, appleResult] = await Promise.all([
     getApprovedTracks({year,endYear,mode,country,continent,exclude,count:10},env),
     env.YOUTUBE_API_KEY
-      ? discoverFromApple({decade,country,mode,continent},env).catch(error => {
+      ? discoverFromApple({decade,country,mode,continent,appleResults},env).catch(error => {
           console.error("Apple-first automatic discovery unavailable:",error.message);
           return {tracks:[],error:error.message};
         })
@@ -1291,13 +1302,18 @@ export default {
       const continent=(url.searchParams.get("continent")||"").trim();
       const count=10;
       let exclude=[];
+      let appleResults=null;
       try{
+        if (request.method === "POST") {
+          const body = await request.json();
+          if (Array.isArray(body.appleResults)) appleResults = body.appleResults.slice(0,150);
+        }
         if(!Number.isInteger(year)||!Number.isInteger(endYear)||year<1970||endYear<year||endYear>2027||endYear-year>9) return Response.json({status:"error",message:"Decennio non valido."},{status:400});
         if(!["world","continental","national"].includes(mode)) return Response.json({status:"error",message:"Modalità radio non valida."},{status:400});
         if(mode==="national"&&!country) return Response.json({status:"error",message:"Seleziona un paese."},{status:400});
         if(mode==="continental"&&!continent) return Response.json({status:"error",message:"Seleziona un continente."},{status:400});
         if(url.searchParams.has("exclude")) exclude=url.searchParams.get("exclude").split(",").filter(Boolean).slice(0,100);
-        const result=await getRadioTracks({year,endYear,mode,country,continent,exclude,count},env);
+        const result=await getRadioTracks({year,endYear,mode,country,continent,exclude,count,appleResults},env);
         return Response.json({
           status:"success",year,endYear,mode,country:country||null,continent:continent||null,
           source:"apple_youtube_plus_manual",returned:result.tracks.length,
