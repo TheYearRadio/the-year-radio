@@ -349,7 +349,7 @@ async function verifyAppleTrack(track, countryCode, range) {
   };
 }
 
-async function discoverFromSpotify({decade, country, verifyApple = false}, env) {
+async function discoverFromSpotify({decade, country}, env) {
   const range = VALID_DECADES[decade];
   if (!range) throw new Error("Seleziona un decennio valido.");
   if (!country || !continentForCountry(country)) throw new Error("Seleziona un paese valido.");
@@ -405,15 +405,13 @@ async function discoverFromSpotify({decade, country, verifyApple = false}, env) 
     const playlist = playlists.find(item => item.id === track.playlistId);
     let apple = null;
     let appleRejected = false;
-    if (verifyApple) {
-      apple = await verifyAppleTrack(track,appleCountry,range).catch(error => {
-        console.error("Apple catalog verification failed:",error.message);
-        return {status:"error",message:error.message};
-      });
-      if (apple.status === "matched" && Number.isInteger(apple.releaseYear)) {
-        track.year = apple.releaseYear;
-        appleRejected = apple.yearInSelectedDecade === false;
-      }
+    apple = await verifyAppleTrack(track,appleCountry,range).catch(error => {
+      console.error("Apple catalog verification failed:",error.message);
+      return {status:"error",message:error.message};
+    });
+    if (apple.status === "matched" && Number.isInteger(apple.releaseYear)) {
+      track.year = apple.releaseYear;
+      appleRejected = apple.yearInSelectedDecade === false;
     }
     const youtube = appleRejected ? null : await findSpotifyTrackOnYouTube(track,env).catch(error => {
       console.error("YouTube match failed:",error.message);
@@ -722,8 +720,7 @@ export default {
           const body = await request.json();
           const decade = String(body.decade || "");
           const country = String(body.country || "").trim();
-          const verifyApple = body.verifyApple === true;
-          const result = await discoverFromSpotify({decade,country,verifyApple}, env);
+          const result = await discoverFromSpotify({decade,country}, env);
           return Response.json(result);
         } catch (error) {
           return Response.json({status:"error",message:error.message || "Ricerca Spotify non riuscita."},{status:502});
