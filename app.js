@@ -266,7 +266,7 @@ document.addEventListener("DOMContentLoaded", () => {
   async function fetchAppleResults(){
     const cacheKey=[year,endYear,mode,country,continent].join("|");
     if(cacheKey===appleResultsCacheKey&&Array.isArray(appleResultsCache))return appleResultsCache;
-    const storageKey="theYearRadioAppleCache:"+cacheKey;
+    const storageKey="theYearRadioAppleCache:v2:"+cacheKey;
     try{
       const cached=JSON.parse(localStorage.getItem(storageKey)||"null");
       if(cached&&Date.now()-cached.savedAt<6*60*60*1000&&Array.isArray(cached.results)){
@@ -275,7 +275,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }catch(_){}
     const decadeLabel=Math.floor(year/10)+"s";
     const localTerms={
-      Fiji:["George Fiji Veikoso","Fiji reggae","Fijian music","Fiji music"],
+      Fiji:["George Fiji Veikoso"],
       Italy:["Italian music","musica italiana","canzoni italiane"],
       Brazil:["Brazilian music","musica brasileira","MPB"],
       Japan:["Japanese music","日本の音楽"],
